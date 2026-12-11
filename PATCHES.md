@@ -9,6 +9,7 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | --- | --- | --- |
 | alarm: Wake the system for alarms through vibeos.Wakeup | Atoll | carried |
 | build: Add an autostart entry to keep alarms ringing after a wake-up | Atoll | carried |
+| alarm: Don't assert on alarms without repeat days | Atoll | carried |
 
 Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The test is
 `tests/alarm-wakeup.py` (meson test `alarm-wakeup`): it runs the scheduling against a fake
