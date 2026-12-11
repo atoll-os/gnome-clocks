@@ -80,6 +80,7 @@ subdir('data')
 subdir('help')
 subdir('po')
 subdir('src')
+subdir('tests')
 
 gnome.post_install(
   glib_compile_schemas: true,

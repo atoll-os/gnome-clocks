@@ -10,3 +10,9 @@ option(
 )
 
 option('docs', type : 'boolean', value : false)
+option(
+  'autostart',
+  type: 'boolean',
+  value: false,
+  description: 'Start Clocks at login without a window, so alarms ring after the system woke up (needs vibeos.Wakeup, else it exits again).'
+)

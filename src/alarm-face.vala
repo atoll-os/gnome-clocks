@@ -40,6 +40,7 @@ public class Face : Adw.Bin, Clocks.Clock {
     private unowned Gtk.Stack stack;
     private Adw.Toast? ring_time_toast;
     private Alarm.Item? ring_time_toast_alarm;
+    private Wakeup wakeup;
 
     construct {
         alarms = new ContentStore ();
@@ -98,14 +99,21 @@ public class Face : Adw.Bin, Clocks.Clock {
             this.edit (alarm);
         });
 
+        wakeup = Wakeup.get_default ();
+        wakeup.resumed.connect (() => {
+            Utils.WallClock.get_default ().refresh ();
+        });
+
         load ();
 
         alarms.items_changed.connect ((position, removed, added) => {
             save ();
+            update_wakeup ();
             reset_view ();
         });
 
         reset_view ();
+        update_wakeup ();
 
         // Start ticking...
         Utils.WallClock.get_default ().tick.connect (() => {
@@ -126,12 +134,33 @@ public class Face : Adw.Bin, Clocks.Clock {
         item.notify["time"].connect (() => {
             sorted_alarms.sorter.changed (DIFFERENT);
         });
+        item.notify["ring-time"].connect (update_wakeup);
+        item.notify["state"].connect (update_wakeup);
     }
 
     private void load () {
         alarms.deserialize (settings.get_value ("alarms"), Item.deserialize);
 
         alarms.foreach (item => connect_item ((Item) item));
+    }
+
+    // Tell the wake-up service when the alarms ring, and whether one rings now.
+    private void update_wakeup () {
+        var times = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
+        var ringing = false;
+
+        alarms.foreach ((i) => {
+            var a = (Item) i;
+            if (a.ring_time != null) {
+                times[a.id] = (!) a.ring_time;
+            }
+            if (a.state == Item.State.RINGING) {
+                ringing = true;
+            }
+        });
+
+        wakeup.set_alarms (times);
+        wakeup.ringing = ringing;
     }
 
     private void save () {

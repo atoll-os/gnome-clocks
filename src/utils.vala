@@ -160,6 +160,12 @@ public class WallClock : Object {
 
     public signal void tick ();
 
+    // Look at the time again now, e.g. after the system woke from sleep.
+    public void refresh () {
+        update ();
+        tick ();
+    }
+
     private void update_format (string sys_format) {
         format = sys_format == "12h" ? Format.TWELVE : Format.TWENTYFOUR;
     }

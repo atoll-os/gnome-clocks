@@ -29,6 +29,7 @@ clocks_vala_sources = files(
   'alarm-row.vala',
   'alarm-setup-dialog.vala',
   'alarm-sound-model.vala',
+  'alarm-wakeup.vala',
   'application.vala',
   'clock.vala',
   'geocoding.vala',

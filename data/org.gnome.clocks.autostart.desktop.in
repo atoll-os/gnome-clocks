@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clocks alarms
+Comment=Keeps Clocks in the background so alarms ring after the phone woke up
+Exec=gnome-clocks --gapplication-service
+Icon=@icon@
+NoDisplay=true
+X-GNOME-UsesNotifications=true
