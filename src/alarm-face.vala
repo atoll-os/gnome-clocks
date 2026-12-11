@@ -30,6 +30,8 @@ public class Face : Adw.Bin, Clocks.Clock {
     private ContentStore alarms;
     private Gtk.SortListModel sorted_alarms;
     private GLib.Settings settings;
+    // The value our last save () wrote. The "changed" handler skips it.
+    private GLib.Variant last_written_alarms;
     [GtkChild]
     private unowned Gtk.Widget empty_view;
     [GtkChild]
@@ -105,6 +107,20 @@ public class Face : Adw.Bin, Clocks.Clock {
         });
 
         load ();
+        last_written_alarms = settings.get_value ("alarms");
+
+        // Another process may write "alarms": a tool that manages the
+        // alarms of the system, or Clocks with a synced setting. Follow
+        // such a write, but not the echo of our own save () — it wrote
+        // the very value seen last.
+        settings.changed["alarms"].connect (() => {
+            var value = settings.get_value ("alarms");
+            if (value.equal (last_written_alarms)) {
+                return;
+            }
+
+            reload_alarms (value);
+        });
 
         alarms.items_changed.connect ((position, removed, added) => {
             save ();
@@ -163,8 +179,66 @@ public class Face : Adw.Bin, Clocks.Clock {
         wakeup.ringing = ringing;
     }
 
+    // Bring the store in line with a value of the "alarms" setting that
+    // another process wrote. An alarm that is stored the same as before
+    // keeps its Item, and with it the state that says whether it rings
+    // or snoozes right now. What is stored differently is taken over,
+    // what is gone is dropped — and a new alarm joins the store.
+    private void reload_alarms (Variant value) {
+        var seen = new HashTable<string, bool> (str_hash, str_equal);
+
+        Variant entry;
+        var iter = value.iterator ();
+        while (iter.next ("@a{sv}", out entry)) {
+            var fresh = (Item?) Item.deserialize (entry);
+            if (fresh == null) {
+                continue;
+            }
+
+            var item = (!) fresh;
+            seen[item.id] = true;
+
+            var existing = (Item?) alarms.find ((a) => {
+                return ((Item) a).id == item.id;
+            });
+
+            if (existing == null) {
+                alarms.add (item);
+                connect_item (item);
+            } else if (!((!) existing).equal_stored (item)) {
+                ((!) existing).update_from (item);
+            }
+        }
+
+        // An alarm that is gone from the setting goes from the store,
+        // too. One that rings has to stop with its item: the ringing
+        // panel answers through the store and would find nothing.
+        var dropped = new List<Item> ();
+        alarms.foreach ((i) => {
+            var a = (Item) i;
+            if (!seen.contains (a.id)) {
+                dropped.append (a);
+            }
+        });
+
+        foreach (var a in dropped) {
+            if (a.state == Item.State.RINGING) {
+                a.stop ();
+            }
+
+            alarms.remove (a);
+        }
+
+        // In-place updates fire no items_changed, so tell the wake-up
+        // service here again. save () normalizes the value we took
+        // over: a new alarm gets the id it was stored without.
+        update_wakeup ();
+        save ();
+    }
+
     private void save () {
-        settings.set_value ("alarms", alarms.serialize ());
+        last_written_alarms = alarms.serialize ();
+        settings.set_value ("alarms", last_written_alarms);
     }
 
     private void show_ring_time_toast (Item alarm) {
