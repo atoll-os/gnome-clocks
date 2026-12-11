@@ -46,9 +46,9 @@ private class Row : Gtk.ListBoxRow {
         alarm_binds.bind ("active", toggle, "active", SYNC_CREATE | BIDIRECTIONAL);
         alarm_binds.bind ("days-label", repeats, "label", SYNC_CREATE);
         alarm_binds.bind_property ("days", repeats_reveal, "reveal-child", SYNC_CREATE, (binding, src, ref target) => {
-            var days = (Utils.Weekdays) src;
+            var days = (Utils.Weekdays?) src;
 
-            target.set_boolean (!days.empty);
+            target.set_boolean (days != null && !((Utils.Weekdays) days).empty);
 
             return true;
         });
