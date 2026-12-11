@@ -36,34 +36,72 @@ public class Item : Object, ContentItem {
                 return;
             }
 
+            var old_state = _state;
             _state = value;
-            update_state ();
+            update_state (old_state);
         }
     }
+
+    // Identifies the timer to the wake-up service while it runs.
+    // Generated rather than persisted: a running timer does not
+    // survive a restart anyway.
+    public string id { get; construct; }
 
     public string? name { get ; set; }
     public int hours { get; construct; }
     public int minutes { get; construct; }
     public int seconds { get; construct; }
 
-    private double span;
-    private GLib.Timer timer;
+    // The wall-clock time at which the timer will ring, in microseconds
+    // since the epoch, valid while the timer is RUNNING.  The deadline is
+    // kept in wall time (and not measured against the monotonic clock) so
+    // that the timer keeps running while the system is suspended: the
+    // monotonic clock does not advance during suspend, which used to make
+    // running timers freeze and ring only long after the system woke up.
+    public int64 end { get; private set; default = 0; }
+
+    // Seconds left, captured when the timer is paused.
+    private double remaining;
+
     private uint timeout_id;
     private int stored_hour;
     private int stored_minute;
     private int stored_second;
 
-
     public signal void ring ();
     public signal void countdown_updated (int hours, int minutes, int seconds);
 
+    // The wall clock the deadline is computed against, in microseconds
+    // since the epoch.  Virtual so tests can drive a fake clock past the
+    // deadline while the monotonic clock barely moves.
+    public virtual int64 now_us () {
+        return GLib.get_real_time ();
+    }
+
     construct {
-        timer = new GLib.Timer ();
-        update_state ();
+        if (id == null) {
+            id = GLib.DBus.generate_guid ();
+        }
+        update_state (State.STOPPED);
     }
 
     private int get_total_seconds () {
         return hours * 3600 + minutes * 60 + seconds;
+    }
+
+    public double get_remaining () {
+        switch (state) {
+        case State.RUNNING:
+            var left = (end - now_us ()) / (double) GLib.TimeSpan.SECOND;
+            return left > 0 ? left : 0;
+
+        case State.PAUSED:
+            return remaining > 0 ? remaining : 0;
+
+        case State.STOPPED:
+        default:
+            return get_total_seconds ();
+        }
     }
 
     public void serialize (GLib.VariantBuilder builder) {
@@ -114,7 +152,7 @@ public class Item : Object, ContentItem {
         }
     }
 
-    private void update_state () {
+    private void update_state (State old_state) {
         if (timeout_id != 0) {
             Source.remove (timeout_id);
             timeout_id = 0;
@@ -122,23 +160,35 @@ public class Item : Object, ContentItem {
 
         switch (_state) {
         case State.STOPPED:
+            end = 0;
+            remaining = get_total_seconds ();
             stored_hour = hours;
             stored_minute = minutes;
             stored_second = seconds;
-            span = get_total_seconds ();
-            timer.reset ();
             countdown_updated (stored_hour, stored_minute, stored_second);
             break;
         case State.PAUSED:
-            span -= timer.elapsed ();
-            timer.stop ();
+            // Only a RUNNING timer has a live deadline to capture; from
+            // any other state the previously stored span is kept as-is.
+            if (old_state == State.RUNNING) {
+                var left = (end - now_us ()) / (double) GLib.TimeSpan.SECOND;
+                remaining = left > 0 ? left : 0;
+            }
             break;
         case State.RUNNING:
+            end = now_us () + (int64) (remaining * GLib.TimeSpan.SECOND);
             timeout_id = GLib.Timeout.add (100, tick_cb);
-            timer.start ();
-            countdown_updated (stored_hour, stored_minute, stored_second);
+            update_countdown ();
             break;
         }
+    }
+
+    // Re-read the wall clock and emit the countdown signal if the
+    // displayed second changed.  Public so the face can refresh running
+    // timers as soon as the system reports that it resumed from suspend,
+    // instead of waiting for the next tick.
+    public void tick () {
+        tick_cb ();
     }
 
     private bool tick_cb () {
@@ -147,15 +197,15 @@ public class Item : Object, ContentItem {
             return Source.REMOVE;
         }
 
-        var e = timer.elapsed ();
-        if (e >= span) {
+        var left = get_remaining ();
+        if (left <= 0) {
             timeout_id = 0;
             state = Item.State.STOPPED;
             ring ();
             return Source.REMOVE;
         }
 
-        var elapsed = Math.ceil (span - e);
+        var elapsed = Math.ceil (left);
         int h;
         int m;
         int s;
@@ -170,6 +220,20 @@ public class Item : Object, ContentItem {
         }
 
         return Source.CONTINUE;
+    }
+
+    private void update_countdown () {
+        var elapsed = Math.ceil (get_remaining ());
+        int h;
+        int m;
+        int s;
+        double r;
+        Utils.time_to_hms (elapsed, out h, out m, out s, out r);
+
+        stored_hour = h;
+        stored_minute = m;
+        stored_second = s;
+        countdown_updated (h, m, s);
     }
 
     public int get_stored_hour () {
@@ -192,10 +256,13 @@ public class Item : Object, ContentItem {
             return -1;
 
         if (a.state != STOPPED) {
-            if (a.span < b.span)
+            var a_remaining = a.get_remaining ();
+            var b_remaining = b.get_remaining ();
+
+            if (a_remaining < b_remaining)
                 return -1;
 
-            if (a.span > b.span)
+            if (a_remaining > b_remaining)
                 return 1;
 
             return 0;
