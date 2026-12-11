@@ -262,6 +262,77 @@ private class Item : Object, ContentItem {
         }
     }
 
+    // Take over the stored fields of @other, the same alarm read from
+    // the settings again (same id). What is not stored keeps its value:
+    // the state, which says whether the alarm rings or snoozes right
+    // now. Only an alarm that was switched off from the outside stops.
+    // An alarm edited while it rings goes quiet: setting the name
+    // rebuilds the bell, which ends the sound. The ringing panel and
+    // its buttons answer through the store and keep working.
+    public void update_from (Item other) {
+        sound_file = other.sound_file;
+        snooze_minutes = other.snooze_minutes;
+        ring_minutes = other.ring_minutes;
+        time = other.time;
+        days = other.days;
+        // Setting the name rebuilds the bell and the notification.
+        name = other.name;
+
+        // Only write the ring time when it differs: writing the same
+        // time again would tell the row the alarm was set anew.
+        if (other.ring_time == null) {
+            if (_ring_time != null) {
+                ring_time = null;
+            }
+        } else if (_ring_time == null || !((!) _ring_time).equal (((!) other.ring_time))) {
+            ring_time = other.ring_time;
+        }
+
+        if (ring_time == null &&
+            (_state == State.RINGING || _state == State.SNOOZING)) {
+            state = State.READY;
+        }
+    }
+
+    // Whether @other stores the same alarm: the fields serialize ()
+    // writes, without the id, which identified it already. The state
+    // is runtime only and does not count.
+    public bool equal_stored (Item other) {
+        if ((name ?? "") != (other.name ?? "") ||
+            !time.is_eq (other.time) ||
+            snooze_minutes != other.snooze_minutes ||
+            ring_minutes != other.ring_minutes ||
+            sound_file.get_uri () != other.sound_file.get_uri ()) {
+            return false;
+        }
+
+        if ((ring_time == null) != (other.ring_time == null) ||
+            (ring_time != null && !((!) ring_time).equal (((!) other.ring_time)))) {
+            return false;
+        }
+
+        return days_equal (other.days);
+    }
+
+    private bool days_equal (Utils.Weekdays? other) {
+        if ((days == null) != (other == null)) {
+            return false;
+        }
+
+        if (days == null) {
+            return true;
+        }
+
+        for (int d = 0; d < 7; d++) {
+            if (((Utils.Weekdays) days).get ((Utils.Weekdays.Day) d) !=
+                ((Utils.Weekdays) other).get ((Utils.Weekdays.Day) d)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private bool compare_with_item (Item i) {
         return (this.time.is_eq (i.time) && this.active && i.active);
     }
