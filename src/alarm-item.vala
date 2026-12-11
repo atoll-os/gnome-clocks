@@ -307,7 +307,8 @@ private class Item : Object, ContentItem {
         builder.add ("{sv}", "minute", new GLib.Variant.int32 (time.minute));
         if (ring_time != null)
             builder.add ("{sv}", "ring_time", new GLib.Variant.string (((!) ring_time).format_iso8601 ()));
-        builder.add ("{sv}", "days", ((Utils.Weekdays) days).serialize ());
+        if (days != null)
+            builder.add ("{sv}", "days", ((Utils.Weekdays) days).serialize ());
         builder.add ("{sv}", "snooze_minutes", new GLib.Variant.int32 (snooze_minutes));
         builder.add ("{sv}", "ring_minutes", new GLib.Variant.int32 (ring_minutes));
         builder.add ("{sv}", "sound_uri", new GLib.Variant.take_string (sound_file.get_uri ()));
