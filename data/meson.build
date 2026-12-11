@@ -118,3 +118,16 @@ if glib_compile_schemas.found()
   )
 endif
 
+
+if get_option('autostart')
+  autostart_conf = configuration_data()
+  autostart_conf.set('icon', app_id)
+  configure_file(
+    input: 'org.gnome.clocks.autostart.desktop.in',
+    output: '@0@.autostart.desktop'.format(app_id),
+    configuration: autostart_conf,
+    install: true,
+    install_dir: get_option('sysconfdir') / 'xdg' / 'autostart',
+    install_mode: 'rw-r--r--',
+  )
+endif
