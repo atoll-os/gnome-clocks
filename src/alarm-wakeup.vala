@@ -22,8 +22,9 @@ namespace Alarm {
 /* A sleeping phone runs no code, so the clock cannot ring an alarm at 7:00 by itself.
  * vibeos-wakeup (system bus, vibeos.Wakeup) holds a CLOCK_REALTIME_ALARM timer for
  * all apps and wakes the phone at the earliest time asked for. This class tells it
- * when the alarms ring, takes a logind sleep inhibitor while one rings, and keeps
- * the application alive in the background while an alarm is waiting.
+ * when the alarms and the running timers ring, takes a logind sleep inhibitor while
+ * one of them rings, and keeps the application alive in the background while an
+ * alarm or a timer is waiting.
  *
  * Without vibeos.Wakeup on the bus nothing here does anything: `available` stays
  * false, no call is made and the application is not held.
@@ -49,10 +50,12 @@ private class Wakeup : Object {
     // The application has to start or stop staying alive in the background.
     public signal void changed ();
 
-    // Whether the application has to stay alive: an alarm is waiting, or ringing.
+    // Whether the application has to stay alive: an alarm or a timer is
+    // waiting, or one of them rings.
     public bool keeps_running {
         get {
-            return available && (wanted.size () > 0 || _ringing);
+            return available && (wanted.size () > 0 || timers_wanted.size () > 0
+                                 || _ringing || _timer_ringing);
         }
     }
 
@@ -68,6 +71,21 @@ private class Wakeup : Object {
         }
     }
 
+    // The alarm face recomputes `ringing` from the alarm states, so the timer
+    // keeps a flag of its own: one shared flag would have a ringing timer
+    // clobber a ringing alarm and drop its inhibitor.
+    private bool _timer_ringing = false;
+    public bool timer_ringing {
+        get {
+            return _timer_ringing;
+        }
+        set {
+            _timer_ringing = value;
+            update_inhibitor ();
+            update_hold ();
+        }
+    }
+
     // The system woke up from sleep: look at the alarms again now.
     public signal void resumed ();
 
@@ -76,6 +94,8 @@ private class Wakeup : Object {
     private DBusConnection? bus = null;
     private HashTable<string, GLib.DateTime> wanted;
     private HashTable<string, GLib.DateTime> sent;
+    private HashTable<string, GLib.DateTime> timers_wanted;
+    private HashTable<string, GLib.DateTime> timers_sent;
     private UnixFDList? inhibitor = null;
     private bool inhibit_pending = false;
     private bool held = false;
@@ -85,6 +105,8 @@ private class Wakeup : Object {
         this.app = app;
         wanted = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
         sent = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
+        timers_wanted = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
+        timers_sent = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
 
         try {
             bus = Bus.get_sync (BusType.SYSTEM);
@@ -114,24 +136,36 @@ private class Wakeup : Object {
     // The ring time of every alarm that is waiting, by alarm id. What is not in
     // @alarms is removed; a time that has passed is not a time to wake for.
     public void set_alarms (HashTable<string, GLib.DateTime> alarms) {
+        wanted = times_ahead (alarms);
+        flush ();
+        update_hold ();
+    }
+
+    // The ring time of every running timer, by timer id, told the same way.
+    public void set_timers (HashTable<string, GLib.DateTime> timers) {
+        timers_wanted = times_ahead (timers);
+        flush ();
+        update_hold ();
+    }
+
+    private HashTable<string, GLib.DateTime> times_ahead (HashTable<string, GLib.DateTime> times) {
         var now = new GLib.DateTime.now_utc ();
         var next = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
 
-        alarms.foreach ((id, time) => {
+        times.foreach ((id, time) => {
             if (time.compare (now) > 0) {
                 next[id] = time;
             }
         });
 
-        wanted = next;
-        flush ();
-        update_hold ();
+        return next;
     }
 
     private void on_appeared () {
         // vibeos-wakeup knows nothing of ours after it (re)started
         available = true;
         sent.remove_all ();
+        timers_sent.remove_all ();
         flush ();
         update_inhibitor ();
         update_hold ();
@@ -140,6 +174,7 @@ private class Wakeup : Object {
     private void on_vanished () {
         available = false;
         sent.remove_all ();
+        timers_sent.remove_all ();
         update_inhibitor ();
         update_hold ();
     }
@@ -156,53 +191,63 @@ private class Wakeup : Object {
             return;
         }
 
+        flush_set (wanted, sent, "alarm-");
+        flush_set (timers_wanted, timers_sent, "timer-");
+    }
+
+    // Tell the service about everything in @wanted_set that it does not know
+    // yet or knows differently, and forget what is not wanted any more.
+    private void flush_set (HashTable<string, GLib.DateTime> wanted_set,
+                            HashTable<string, GLib.DateTime> sent_set,
+                            string prefix) {
         var gone = new GenericArray<string> ();
-        sent.foreach ((id, time) => {
-            if (!wanted.contains (id)) {
+        sent_set.foreach ((id, time) => {
+            if (!wanted_set.contains (id)) {
                 gone.add (id);
             }
         });
         for (var i = 0; i < gone.length; i++) {
-            send (gone[i], 0);
-            sent.remove (gone[i]);
+            send (prefix + gone[i], 0);
+            sent_set.remove (gone[i]);
         }
 
         var changed = new GenericArray<string> ();
-        wanted.foreach ((id, time) => {
-            var old = sent[id];
+        wanted_set.foreach ((id, time) => {
+            var old = sent_set[id];
             if (old == null || !old.equal (time)) {
                 changed.add (id);
             }
         });
         for (var i = 0; i < changed.length; i++) {
-            var time = wanted[changed[i]];
-            send (changed[i], time.to_unix ());
-            sent[changed[i]] = time;
+            var time = wanted_set[changed[i]];
+            send (prefix + changed[i], time.to_unix ());
+            sent_set[changed[i]] = time;
         }
     }
 
+    // @id arrives with its prefix, so the service tells alarms and timers apart.
     private void send (string id, int64 time) {
         var options = new VariantDict ();
         options.insert_value ("alarm-clock", new Variant.boolean (true));
         options.insert_value ("app", new Variant.string (app_id));
 
         ((!) bus).call.begin (WAKEUP_NAME, WAKEUP_PATH, WAKEUP_NAME, "Set",
-                              new Variant.tuple ({ new Variant.string ("alarm-" + id),
+                              new Variant.tuple ({ new Variant.string (id),
                                                    new Variant.int64 (time),
                                                    options.end () }),
                               null, DBusCallFlags.NONE, -1, null, (obj, res) => {
             try {
                 ((!) bus).call.end (res);
             } catch (Error e) {
-                warning ("Cannot tell %s about the alarm: %s", WAKEUP_NAME, e.message);
+                warning ("Cannot tell %s when to wake: %s", WAKEUP_NAME, e.message);
             }
         });
     }
 
-    // While an alarm rings the system must not go back to sleep: the wake-up
-    // holds it up for a few seconds only.
+    // While an alarm or a timer rings the system must not go back to sleep:
+    // the wake-up holds it up for a few seconds only.
     private void update_inhibitor () {
-        var wanted_now = available && _ringing;
+        var wanted_now = available && (_ringing || _timer_ringing);
 
         if (!wanted_now) {
             // dropping the list closes the file descriptor, which releases the lock
@@ -216,18 +261,20 @@ private class Wakeup : Object {
         inhibit_pending = true;
         ((!) bus).call_with_unix_fd_list.begin (LOGIND_NAME, LOGIND_PATH, LOGIND_MANAGER, "Inhibit",
                                                 new Variant ("(ssss)", "sleep", _("Clocks"),
-                                                             _("An alarm is ringing"), "block"),
+                                                             _ringing ? _("An alarm is ringing")
+                                                                      : _("A timer is ringing"),
+                                                             "block"),
                                                 new VariantType ("(h)"), DBusCallFlags.NONE, -1,
                                                 null, null, (obj, res) => {
             inhibit_pending = false;
             try {
                 UnixFDList fds;
                 ((!) bus).call_with_unix_fd_list.end (res, out fds);
-                if (available && _ringing) {
+                if (available && (_ringing || _timer_ringing)) {
                     inhibitor = fds;
                 }
             } catch (Error e) {
-                warning ("Cannot keep the system awake while the alarm rings: %s", e.message);
+                warning ("Cannot keep the system awake while an alarm or timer rings: %s", e.message);
             }
         });
     }

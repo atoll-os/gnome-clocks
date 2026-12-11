@@ -42,6 +42,11 @@ public class Item : Object, ContentItem {
         }
     }
 
+    // Identifies the timer to the wake-up service while it runs.
+    // Generated rather than persisted: a running timer does not
+    // survive a restart anyway.
+    public string id { get; construct; }
+
     public string? name { get ; set; }
     public int hours { get; construct; }
     public int minutes { get; construct; }
@@ -74,6 +79,9 @@ public class Item : Object, ContentItem {
     }
 
     construct {
+        if (id == null) {
+            id = GLib.DBus.generate_guid ();
+        }
         update_state (State.STOPPED);
     }
 

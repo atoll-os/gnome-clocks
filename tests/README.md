@@ -1,8 +1,9 @@
 # Tests
 
-`alarm-wakeup` runs under `meson test`. `alarm-reload-scenario.py` is
-run by hand instead: it starts its own X server and the real app, and
-waits minutes for an alarm to ring.
+`alarm-wakeup`, `timer-wakeup` and `timer-item` run under `meson test`.
+`alarm-reload-scenario.py` and `timer-wakeup-scenario.py` are
+run by hand instead: they start their own X server and the real app,
+and wait minutes for something to ring.
 
 ## alarm-reload-scenario.py
 
@@ -31,3 +32,28 @@ the script's own Xvfb, on a private bus that also serves faked
 `vibeos.Wakeup` and `logind` services — their logs (the wake-up `Set`
 calls, the sleep inhibitor's lifetime) are the evidence, and the exit
 status says whether the run showed what its last argument promised.
+
+## timer-wakeup-scenario.py
+
+Before/after evidence that Clocks tells `vibeos.Wakeup` when a timer
+runs, so a suspended phone wakes up in time to ring it.
+
+The script seeds nothing — a running timer cannot come from the
+keyfile. It opens the app straight on the Timer panel (a keyfile
+setting), clicks the "One minute" quick-start button over AT-SPI, and
+watches the fake services through the timer's whole life:
+
+* `wakeup` — the fixed tree registers the running timer
+  (`Set("timer-…"`, ~a minute ahead), drops the registration when its
+  ring starts (`Set(…, 0)`), and holds a logind sleep inhibitor while
+  the one-shot bell rings.
+* `baseline` — the unfixed behaviour instead: no `Set` and no
+  inhibitor during the timer's whole life. Run it against a build
+  without the fix; together the two runs are the before/after
+  evidence.
+
+    dbus-run-session -- python3 tests/timer-wakeup-scenario.py \
+        _build/src/gnome-clocks _build/data wakeup
+
+As above, plus the Atspi typelib (the app runs with a real
+accessibility bridge — that is how the button is clicked).

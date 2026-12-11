@@ -46,4 +46,10 @@ if python.found() and dbus_run_session.found()
     args: ['--', python, files('alarm-wakeup.py'), wakeup_driver],
     timeout: 120,
   )
+  test(
+    'timer-wakeup',
+    dbus_run_session,
+    args: ['--', python, files('timer-wakeup.py'), wakeup_driver],
+    timeout: 120,
+  )
 endif
