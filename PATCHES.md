@@ -11,10 +11,14 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | build: Add an autostart entry to keep alarms ringing after a wake-up | Atoll | carried |
 | alarm: Don't assert on alarms without repeat days | Atoll | carried |
 | alarm: Reload alarms when the setting changes | Atoll | carried |
+| timer: Keep the deadline in wall-clock time | Atoll | carried |
+| timer: Wake the system for timers through vibeos.Wakeup | Atoll | carried |
 
-Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The test is
-`tests/alarm-wakeup.py` (meson test `alarm-wakeup`): it runs the scheduling against a fake
-`vibeos.Wakeup` and a fake logind on a private bus.
+Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The alarm's scheduling is
+tested by `tests/alarm-wakeup.py` (meson test `alarm-wakeup`), the timer's by `tests/timer-wakeup.py`
+(meson test `timer-wakeup`): they run the scheduling against a fake `vibeos.Wakeup` and a fake
+logind on a private bus.
 
-The reload has a by-hand before/after check, `tests/alarm-reload-scenario.py` (see
-`tests/README.md`): it starts the real app under Xvfb and waits for an alarm to ring.
+Both have a by-hand before/after check, `tests/alarm-reload-scenario.py` and
+`tests/timer-wakeup-scenario.py` (see `tests/README.md`): each starts the real app under Xvfb and
+waits minutes for something to ring.
