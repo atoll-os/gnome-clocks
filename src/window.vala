@@ -108,6 +108,10 @@ public class Window : Adw.ApplicationWindow {
         });
 
         alarm.ring.connect ((w, a) => {
+            if (!visible) {
+                // A window kept in the background for the alarms (see Wakeup)
+                present ();
+            }
             close_standalone ();
             stack.visible_child = w;
             alarm_ringing_panel.alarm = a;
@@ -152,6 +156,8 @@ public class Window : Adw.ApplicationWindow {
     }
 
     public override bool close_request () {
+        // Keep the alarms ticking while the system is asked to wake up for them
+        hide_on_close = Alarm.Wakeup.get_default ().keeps_running;
         save_window_state ();
         return base.close_request ();
     }

@@ -106,6 +106,15 @@ public class Application : Adw.Application {
         if ((get_flags () & ApplicationFlags.IS_SERVICE) != 0)
             set_inactivity_timeout (10000);
 
+        var wakeup = Alarm.Wakeup.get_default ();
+        wakeup.changed.connect (on_wakeup_changed);
+        if ((get_flags () & ApplicationFlags.IS_SERVICE) != 0) {
+            // The alarms live in the window: have it, hidden, to ring them.
+            // vibeos.Wakeup may come up after us, at login.
+            wakeup.notify["available"].connect (start_for_alarms);
+            start_for_alarms ();
+        }
+
         set_accels_for_action ("win.new", { "<Control>n" });
         set_accels_for_action ("win.help", { "F1" });
         set_accels_for_action ("window.close", { "<Control>w" });
@@ -164,6 +173,21 @@ public class Application : Adw.Application {
         base.shutdown ();
 
         withdraw_notifications ();
+    }
+
+    private void start_for_alarms () {
+        if (Alarm.Wakeup.get_default ().available && window == null) {
+            ensure_window ();
+            on_wakeup_changed ();
+        }
+    }
+
+    // Nothing waits for an alarm any more: a window kept hidden for it goes.
+    private void on_wakeup_changed () {
+        if (!Alarm.Wakeup.get_default ().keeps_running && window != null && !((Window) window).visible) {
+            ((Window) window).destroy ();
+            window = null;
+        }
     }
 
     void on_quit_activate () {
