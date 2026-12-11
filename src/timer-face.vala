@@ -43,6 +43,7 @@ public class Face : Adw.Bin, Clocks.Clock {
     private GLib.Settings settings;
     private Utils.Bell bell;
     private GLib.Notification notification;
+    private Alarm.Wakeup wakeup;
 
     construct {
         timer_setup = new Setup ();
@@ -70,6 +71,7 @@ public class Face : Adw.Bin, Clocks.Clock {
                 this.button_mode = NONE;
             }
             save ();
+            update_wakeup ();
             this.is_running = this.get_total_active_timers () != 0;
         });
 
@@ -77,6 +79,25 @@ public class Face : Adw.Bin, Clocks.Clock {
         notification = new GLib.Notification (_("Time is up!"));
         notification.set_body (_("Timer countdown finished"));
         notification.set_priority (HIGH);
+
+        wakeup = Alarm.Wakeup.get_default ();
+        // The monotonic clock does not advance during suspend, so a
+        // RUNNING timer ticks at once when the system reports that it
+        // came back: one whose deadline passed in the sleep rings now,
+        // the rest show the time that is really left.
+        wakeup.resumed.connect (() => {
+            timers.foreach ((i) => {
+                var t = (Item) i;
+                if (t.state == Item.State.RUNNING) {
+                    t.tick ();
+                }
+            });
+        });
+        // The one-shot bell is all there is to a ringing timer: when it
+        // goes quiet the system may sleep again.
+        bell.ended.connect (() => {
+            wakeup.timer_ringing = false;
+        });
 
         timer_bin.child = timer_setup;
         stack.set_visible_child_name ("empty");
@@ -100,6 +121,7 @@ public class Face : Adw.Bin, Clocks.Clock {
             timer.state = Item.State.RUNNING;
         });
         load ();
+        update_wakeup ();
     }
 
     private int get_total_active_timers () {
@@ -133,6 +155,7 @@ public class Face : Adw.Bin, Clocks.Clock {
         item.ring.connect (() => ring ());
         item.notify["state"].connect (() => {
             this.is_running = this.get_total_active_timers () != 0;
+            update_wakeup ();
         });
         item.notify["hours"].connect (() => {
             sorted_timers.sorter.changed (DIFFERENT);
@@ -158,6 +181,25 @@ public class Face : Adw.Bin, Clocks.Clock {
         settings.set_value ("timers", timers.serialize ());
     }
 
+    // Tell the wake-up service when the running timers ring. What is not
+    // RUNNING — paused, reset, deleted or run out — is no wake-up any
+    // more and is told so.
+    private void update_wakeup () {
+        var times = new HashTable<string, GLib.DateTime> (str_hash, str_equal);
+
+        timers.foreach ((i) => {
+            var t = (Item) i;
+            if (t.state == Item.State.RUNNING) {
+                // Whole seconds only: the wake-up comes up to a second
+                // early, never late.
+                times[t.id] = new GLib.DateTime.from_unix_utc (
+                    t.end / GLib.TimeSpan.SECOND);
+            }
+        });
+
+        wakeup.set_timers (times);
+    }
+
     public virtual signal void ring () {
         var window = (Clocks.Window) get_root ();
         // Don't send a notification if the window is focused.
@@ -165,6 +207,9 @@ public class Face : Adw.Bin, Clocks.Clock {
             var app = (Clocks.Application) GLib.Application.get_default ();
             app.send_notification ("timer-is-up", notification);
         }
+        // The bell is all there is to the ringing: hold the system awake
+        // from here until the sound ends.
+        wakeup.timer_ringing = true;
         bell.ring_once ();
     }
 
