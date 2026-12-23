@@ -189,6 +189,98 @@ void test_timer_stop () {
     assert_false (Alarm.Wakeup.get_default ().timer_ringing);
 }
 
+// Opens the dialog for a new alarm, location or timer
+Adw.Dialog open_dialog () {
+    // The sounds are found once Clocks is installed, which does not matter here
+    Test.log_set_fatal_handler ((domain, levels, message) => !message.contains ("Sound file"));
+    ((Gtk.Widget) window).activate_action ("win.new", null);
+    iterate (200);
+    assert_nonnull (window.visible_dialog);
+    return (Adw.Dialog) window.visible_dialog;
+}
+
+// Digits as they are typed on the on-screen keyboard
+void type_text (Gtk.SpinButton spin_button, string text) {
+    spin_button.grab_focus ();
+    iterate (50);
+    int start, end;
+    assert_true (spin_button.get_selection_bounds (out start, out end));
+    assert_cmpint (end - start, EQ, spin_button.text.char_count ());
+    spin_button.get_delegate ().delete_selection ();
+    for (var i = 0; i < text.length; i++) {
+        var position = spin_button.get_delegate ().cursor_position;
+        spin_button.get_delegate ().insert_text (text.substring (i, 1), 1, ref position);
+        spin_button.get_delegate ().set_position (position);
+    }
+    iterate (50);
+}
+
+Gtk.SpinButton[] spin_buttons (Gtk.Widget widget) {
+    Gtk.SpinButton[] found = {};
+    var box = (Gtk.Widget) find<TimeChooser> (widget).child;
+    for (var child = box.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        if (child is Gtk.SpinButton && child.visible) {
+            found += (Gtk.SpinButton) child;
+        }
+    }
+    return found;
+}
+
+void test_type_alarm () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
+    var dialog = (Alarm.SetupDialog) open_dialog ();
+    var fields = spin_buttons (dialog);
+    assert_cmpint (fields.length, EQ, 2);
+    assert_true (((Gtk.Text) fields[0].get_delegate ()).input_purpose == Gtk.InputPurpose.DIGITS);
+    assert_true (fields[0].get_delegate ().has_focus);
+
+    type_text (fields[0], "7");
+    // No hour begins with 7, so the minutes are next
+    assert_true (fields[1].get_delegate ().has_focus);
+    type_text (fields[1], "05");
+    // Without leaving the field
+    var item = new Alarm.Item ();
+    dialog.apply_to_alarm (item);
+    assert_cmpint (item.time.hour, EQ, 7);
+    assert_cmpint (item.time.minute, EQ, 5);
+
+    type_text (fields[0], "1");
+    assert_true (fields[0].get_delegate ().has_focus);
+    dialog.force_close ();
+    iterate (200);
+}
+
+void test_type_timer () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "timer");
+    open_dialog ();
+    var chooser = (TimeChooser) find<TimeChooser> (window.visible_dialog);
+    var fields = spin_buttons (window.visible_dialog);
+    assert_cmpint (fields.length, EQ, 3);
+    // 90 minutes are an hour and a half
+    type_text (fields[1], "90");
+    assert_cmpint (chooser.seconds, EQ, 90 * 60);
+    fields[2].grab_focus ();
+    iterate (50);
+    assert_cmpint (chooser.seconds, EQ, 90 * 60);
+    assert_cmpint (fields[0].get_value_as_int (), EQ, 1);
+    window.visible_dialog.force_close ();
+    iterate (200);
+}
+
+// The dialog tells when the alarm rings
+void test_ring_time_label () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
+    open_dialog ();
+    var chooser = (TimeChooser) find<TimeChooser> (window.visible_dialog);
+    var label = (Gtk.Label) chooser.get_next_sibling ();
+    var time = new DateTime.now_local ().add_minutes (7 * 60 + 20);
+    chooser.seconds = time.get_hour () * 3600 + time.get_minute () * 60;
+    iterate ();
+    assert_true (label.label.has_prefix ("Rings in 7 hours"));
+    window.visible_dialog.force_close ();
+    iterate (200);
+}
+
 int main (string[] args) {
     Test.init (ref args);
     // A sound that cannot be played is no failure here
@@ -207,12 +299,17 @@ int main (string[] args) {
     Test.add_func ("/app/timer", test_timer);
     Test.add_func ("/app/timer-stop", test_timer_stop);
 
+    Test.add_func ("/dialogs/type-alarm", test_type_alarm);
+    Test.add_func ("/dialogs/type-timer", test_type_timer);
+    Test.add_func ("/dialogs/ring-time", test_ring_time_label);
+
     try {
         app.register ();
     } catch (Error e) {
         error ("Cannot register: %s", e.message);
     }
     app.activate ();
+    ((Gtk.Settings) Gtk.Settings.get_default ()).gtk_enable_animations = false;
     window = (Clocks.Window) app.active_window;
     iterate ();
 

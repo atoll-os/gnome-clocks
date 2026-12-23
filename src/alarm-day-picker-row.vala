@@ -99,6 +99,22 @@ public class DayPickerRow : Adw.PreferencesRow {
         }
     }
 
+    // The buttons share the width of the row then, to be as large as they can
+    public bool narrow {
+        get {
+            return box.homogeneous;
+        }
+
+        set {
+            box.homogeneous = value;
+            box.spacing = value ? 2 : 6;
+            for (var child = box.get_first_child (); child != null; child = child.get_next_sibling ()) {
+                child.halign = value ? Gtk.Align.FILL : Gtk.Align.START;
+                child.hexpand = value;
+            }
+        }
+    }
+
     public signal void days_changed ();
 
     private Utils.Weekdays days = new Utils.Weekdays ();

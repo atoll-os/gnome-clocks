@@ -127,7 +127,7 @@ public class AmPmToggleButton : Gtk.Button {
     private Gtk.Label am_label;
     private Gtk.Label pm_label;
 
-    public AmPmToggleButton () {
+    construct {
         stack = new Gtk.Stack ();
 
         add_css_class ("clocks-ampm-toggle-button");

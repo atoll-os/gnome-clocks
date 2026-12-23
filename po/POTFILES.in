@@ -13,6 +13,7 @@ data/ui/shortcuts-dialog.ui
 data/ui/sound-chooser.ui
 data/ui/stopwatch-face.ui
 data/ui/stopwatch-laps-row.ui
+data/ui/time-chooser.ui
 data/ui/timer-face.ui
 data/ui/timer-row.ui
 data/ui/timer-setup-dialog.ui

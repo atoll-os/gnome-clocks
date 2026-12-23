@@ -85,22 +85,24 @@ endif
 dbus_run_session = find_program('dbus-run-session', required: false)
 xvfb_run = find_program('xvfb-run', required: false)
 if xvfb_run.found() and dbus_run_session.found()
-  test(
-    'app',
-    dbus_run_session,
-    args: ['--', xvfb_run, '-a', '-s', '-screen 0 1280x1024x24', app_test],
-    env: {
-      'GSETTINGS_BACKEND': 'memory',
-      'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),
-      'GDK_BACKEND': 'x11',
-      'GSK_RENDERER': 'cairo',
-      'GTK_A11Y': 'none',
-      'LC_ALL': 'C.UTF-8',
-      'ADW_DISABLE_PORTAL': '1',
-    },
-    depends: test_schemas,
-    timeout: 60,
-  )
+  foreach part : ['app', 'dialogs']
+    test(
+      part,
+      dbus_run_session,
+      args: ['--', xvfb_run, '-a', '-s', '-screen 0 1280x1024x24', app_test, '-p', '/' + part],
+      env: {
+        'GSETTINGS_BACKEND': 'memory',
+        'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),
+        'GDK_BACKEND': 'x11',
+        'GSK_RENDERER': 'cairo',
+        'GTK_A11Y': 'none',
+        'LC_ALL': 'C.UTF-8',
+        'ADW_DISABLE_PORTAL': '1',
+      },
+      depends: test_schemas,
+      timeout: 60,
+    )
+  endforeach
 endif
 
 if python.found() and dbus_run_session.found()

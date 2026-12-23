@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="ClocksTimeChooser" parent="AdwBin">
+    <property name="child">
+      <object class="GtkBox" id="box">
+        <property name="halign">center</property>
+        <property name="spacing">6</property>
+        <child>
+          <object class="GtkSpinButton" id="h_spinbutton">
+            <property name="width-chars">2</property>
+            <property name="max-width-chars">2</property>
+            <property name="xalign">0.5</property>
+            <property name="orientation">vertical</property>
+            <property name="numeric">True</property>
+            <property name="tooltip-text" translatable="yes">Hours</property>
+            <property name="wrap">True</property>
+            <property name="adjustment">
+              <object class="GtkAdjustment">
+                <property name="upper">23</property>
+                <property name="step-increment">1</property>
+                <property name="page-increment">10</property>
+              </object>
+            </property>
+            <signal name="changed" handler="text_changed" swapped="no"/>
+            <signal name="output" handler="show_leading_zeros" swapped="no"/>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="accessible-role">presentation</property>
+            <property name="label">∶</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSpinButton" id="m_spinbutton">
+            <property name="width-chars">2</property>
+            <property name="max-width-chars">2</property>
+            <property name="xalign">0.5</property>
+            <property name="orientation">vertical</property>
+            <property name="numeric">True</property>
+            <property name="tooltip-text" translatable="yes">Minutes</property>
+            <property name="wrap">True</property>
+            <property name="adjustment">
+              <object class="GtkAdjustment">
+                <property name="upper">59</property>
+                <property name="step-increment">1</property>
+                <property name="page-increment">10</property>
+              </object>
+            </property>
+            <signal name="changed" handler="text_changed" swapped="no"/>
+            <signal name="output" handler="show_leading_zeros" swapped="no"/>
+            <signal name="input" handler="input" swapped="no"/>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="s_separator">
+            <property name="accessible-role">presentation</property>
+            <property name="label">∶</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSpinButton" id="s_spinbutton">
+            <property name="width-chars">2</property>
+            <property name="max-width-chars">2</property>
+            <property name="xalign">0.5</property>
+            <property name="orientation">vertical</property>
+            <property name="numeric">True</property>
+            <property name="tooltip-text" translatable="yes">Seconds</property>
+            <property name="wrap">True</property>
+            <property name="adjustment">
+              <object class="GtkAdjustment">
+                <property name="upper">59</property>
+                <property name="step-increment">1</property>
+                <property name="page-increment">10</property>
+              </object>
+            </property>
+            <signal name="changed" handler="text_changed" swapped="no"/>
+            <signal name="output" handler="show_leading_zeros" swapped="no"/>
+            <signal name="input" handler="input" swapped="no"/>
+          </object>
+        </child>
+        <child>
+          <object class="ClocksAmPmToggleButton" id="am_pm_button">
+            <property name="valign">center</property>
+            <property name="margin-start">6</property>
+          </object>
+        </child>
+      </object>
+    </property>
+    <style>
+      <class name="time-chooser"/>
+    </style>
+  </template>
+</interface>

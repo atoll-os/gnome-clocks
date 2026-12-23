@@ -71,7 +71,7 @@ private class DurationModel : ListModel, Object {
 }
 
 [GtkTemplate (ui = "/org/gnome/clocks/ui/alarm-setup-dialog.ui")]
-private class SetupDialog : Adw.Dialog {
+internal class SetupDialog : Adw.Dialog {
     public enum Response {
         CANCEL,
         ADD,
@@ -79,13 +79,10 @@ private class SetupDialog : Adw.Dialog {
 
     public Sound sound { get; set; }
 
-    private Utils.WallClock.Format format;
     [GtkChild]
-    private unowned Gtk.Box time_box;
+    private unowned TimeChooser time_chooser;
     [GtkChild]
-    private unowned Gtk.SpinButton h_spinbutton;
-    [GtkChild]
-    private unowned Gtk.SpinButton m_spinbutton;
+    private unowned Gtk.Label ring_time_label;
     [GtkChild]
     private unowned Adw.EntryRow name_entry;
     [GtkChild]
@@ -94,17 +91,16 @@ private class SetupDialog : Adw.Dialog {
     private unowned Adw.ComboRow snooze_duration;
     [GtkChild]
     private unowned Adw.ComboRow ring_duration;
-    private AmPmToggleButton am_pm_button;
     [GtkChild]
     private unowned DayPickerRow repeats;
-    [GtkChild]
-    private unowned Adw.Bin am_pm_bin;
     [GtkChild]
     private unowned Adw.Banner banner;
     [GtkChild]
     private unowned Adw.PreferencesGroup delete_group;
     [GtkChild]
     private unowned Gtk.Button ok_button;
+    [GtkChild]
+    private unowned Gtk.Button bottom_button;
     [GtkChild]
     private unowned SoundChooser sound_chooser;
     private List<Item> other_alarms;
@@ -115,9 +111,21 @@ private class SetupDialog : Adw.Dialog {
         typeof (Duration).ensure ();
         typeof (SoundChooser).ensure ();
         typeof (SoundModel).ensure ();
+        typeof (TimeChooser).ensure ();
     }
 
     construct {
+        time_chooser.changed.connect (update_alarm);
+        // The time left gets shorter while the dialog is open
+        var clock = Utils.WallClock.get_default ();
+        var tick_id = clock.tick.connect (update_ring_time);
+        closed.connect (() => {
+            if (tick_id != 0) {
+                clock.disconnect (tick_id);
+                tick_id = 0;
+            }
+        });
+
         notify["sound"].connect (() => update_accessibility ());
         update_accessibility ();
     }
@@ -127,6 +135,7 @@ private class SetupDialog : Adw.Dialog {
 
         if (alarm != null) {
             ok_button.label = _("_Done");
+            bottom_button.label = _("Done");
         }
 
         delete_group.visible = alarm != null;
@@ -153,29 +162,14 @@ private class SetupDialog : Adw.Dialog {
         ring_duration.set_expression (expression);
         ring_duration.set_model (duration_model);
 
-        // Force LTR since we do not want to reverse [hh] : [mm]
-        time_box.set_direction (Gtk.TextDirection.LTR);
-
-        format = Utils.WallClock.get_default ().format;
-        am_pm_button = new AmPmToggleButton ();
-        am_pm_button.clicked.connect (() => {
-            avoid_duplicate_alarm ();
-        });
-
-        if (format == Utils.WallClock.Format.TWENTYFOUR) {
-            h_spinbutton.set_range (0, 23);
-            am_pm_bin.visible = false;
-        } else {
-            h_spinbutton.set_range (1, 12);
-            am_pm_button.hexpand = false;
-            am_pm_button.vexpand = false;
-            am_pm_button.halign = Gtk.Align.CENTER;
-            am_pm_button.valign = Gtk.Align.CENTER;
-            am_pm_bin.visible = true;
-            am_pm_bin.set_child (am_pm_button);
-        }
-
         set_from_alarm (alarm);
+        update_alarm ();
+
+        // The time comes first for a new alarm. Changing one may be about
+        // something else, that needs no on-screen keyboard.
+        if (alarm == null) {
+            focus_widget = time_chooser;
+        }
     }
 
     private static string duration_label (Duration item) {
@@ -215,24 +209,10 @@ private class SetupDialog : Adw.Dialog {
             sound_file = ((Item) alarm).sound_file;
         }
 
-        // Set the time.
-        if (format == Utils.WallClock.Format.TWELVE) {
-            if (hour < 12) {
-                am_pm_button.choice = AmPmToggleButton.AmPm.AM;
-            } else {
-                am_pm_button.choice = AmPmToggleButton.AmPm.PM;
-                hour -= 12;
-            }
-
-            if (hour == 0) {
-                hour = 12;
-            }
-        }
         ring_duration.set_selected (duration_model.find_by_duration (ring_minutes));
         snooze_duration.set_selected (duration_model.find_by_duration (snooze_minutes));
 
-        h_spinbutton.set_value (hour);
-        m_spinbutton.set_value (minute);
+        time_chooser.seconds = hour * 3600 + minute * 60;
 
         // Set the name.
         name_entry.set_text ((string) name);
@@ -265,19 +245,10 @@ private class SetupDialog : Adw.Dialog {
     // Sets alarm according to the current dialog settings.
     public void apply_to_alarm (Item alarm) {
         var name = name_entry.get_text ();
-        var hour = h_spinbutton.get_value_as_int ();
-        var minute = m_spinbutton.get_value_as_int ();
+        var hour = time_chooser.seconds / 3600;
+        var minute = time_chooser.seconds / 60 % 60;
         var snooze_item = (Duration) duration_model.get_item (snooze_duration.get_selected ());
         var ring_item = (Duration) duration_model.get_item (ring_duration.get_selected ());
-
-        if (format == Utils.WallClock.Format.TWELVE) {
-            var choice = am_pm_button.choice;
-            if (choice == AmPmToggleButton.AmPm.AM && hour == 12) {
-                hour = 0;
-            } else if (choice == AmPmToggleButton.AmPm.PM && hour != 12) {
-                hour += 12;
-            }
-        }
 
         AlarmTime time = { hour, minute };
 
@@ -298,13 +269,29 @@ private class SetupDialog : Adw.Dialog {
         alarm.thaw_notify ();
     }
 
-    private void avoid_duplicate_alarm () {
+    // Avoids a second alarm for the same time
+    private void update_alarm () {
         var alarm = new Item ();
         apply_to_alarm (alarm);
 
         var duplicate = alarm.check_duplicate_alarm (other_alarms);
         ok_button.sensitive = !duplicate;
         banner.set_revealed (duplicate);
+        show_ring_time (alarm);
+    }
+
+    private void update_ring_time () {
+        var alarm = new Item ();
+        apply_to_alarm (alarm);
+        show_ring_time (alarm);
+    }
+
+    private void show_ring_time (Item alarm) {
+        var time_left = ((GLib.DateTime) alarm.ring_time).difference (new GLib.DateTime.now ());
+        // Round the time left up to the next minute.
+        // Translators: %s is the time left, such as "7 hours and 20 minutes"
+        ring_time_label.label = _("Rings in %s").printf (
+            Utils.format_time_span (Utils.ceil_time_span (time_left, GLib.TimeSpan.MINUTE), false));
     }
 
     private void update_accessibility () {
@@ -313,23 +300,12 @@ private class SetupDialog : Adw.Dialog {
 
     [GtkCallback]
     private void days_changed () {
-        avoid_duplicate_alarm ();
+        update_alarm ();
     }
 
     [GtkCallback]
     private void entry_changed (Gtk.Editable editable) {
-        avoid_duplicate_alarm ();
-    }
-
-    [GtkCallback]
-    private void spinbuttons_changed (Gtk.Editable editable) {
-        avoid_duplicate_alarm ();
-    }
-
-    [GtkCallback]
-    private bool show_leading_zeros (Gtk.SpinButton spin_button) {
-        spin_button.set_text ("%02i".printf (spin_button.get_value_as_int ()));
-        return true;
+        update_alarm ();
     }
 
     [GtkCallback]

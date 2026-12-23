@@ -7,7 +7,7 @@
 /* alarms */
 
 .alarm-time {
-	font-size: 2.5em;
+	font-size: min(2.5em, 52px);
 	font-weight: 300;
 }
 
@@ -52,28 +52,29 @@
 	font-weight: normal;
 }
 
-.clocks-alarm-setup-time {
-	font-size: 32pt;
+/* Where a time is chosen */
+
+.time-chooser spinbutton,
+.time-chooser label {
+	/* As large at any text size, three of them fit the width of a phone */
+	font-size: 52px;
+	font-weight: 300;
+}
+
+.time-chooser spinbutton > text {
+	padding: 0 2px;
+	min-width: 76px;
+}
+
+.time-chooser .clocks-ampm-toggle-button label {
+	font-size: min(18pt, 32px);
+	font-weight: normal;
 }
 
 /* Timer Panel */
 
-.clocks-timer-label {
-	font-size: 48pt;
-}
-
-.clocks-spinbutton {
-	font-size: 42pt;
-}
-
-.clocks-spinbutton > text {
-	padding: 0px 7px;
-}
-
-/* disguise insensitive spinbuttons as normal labels */
-
 .timer-countdown {
-	font-size: 40pt;
+	font-size: min(40pt, 54px);
 	font-weight: 300;
 }
 
@@ -117,7 +118,7 @@
 }
 
 .clock-time {
-	font-size: 2em;
+	font-size: min(2em, 34px);
 	padding: 0.2em 0.5em;
 	border-radius: 1em;
 	color: oklab(from var(--pill-color) var(--standalone-color-oklab));
@@ -144,4 +145,21 @@
 
 .civil, .day {
 	--pill-color: var(--yellow-5);
+}
+
+/* A narrow window: targets for a finger */
+
+.bottom-actions {
+	padding: 6px 12px;
+}
+
+.narrow dialog headerbar button {
+	min-width: 38px;
+	min-height: 38px;
+}
+
+.narrow .time-chooser button {
+	min-width: 48px;
+	min-height: 48px;
+	padding: 0;
 }
