@@ -939,14 +939,6 @@ msgstr[1] "%u Orte gelöscht"
 msgid "Close"
 msgstr "Schließen"
 
-#: data/ui/alarm-setup-dialog.ui data/ui/world-location-dialog.ui
-msgid "Add"
-msgstr "Hinzufügen"
-
-#: src/alarm-setup-dialog.vala
-msgid "Done"
-msgstr "Fertig"
-
 #: src/deleted-items.vala
 msgid "_Undo"
 msgstr "_Rückgängig"

@@ -51,6 +51,28 @@ public void time_to_hms (double t, out int h, out int m, out int s, out double r
     remainder = t - s;
 }
 
+// @text as part of a sentence that may run in the other direction, as when
+// only one of the two is translated into Arabic
+public string isolate (string text) {
+    return "\u2068" + text + "\u2069";
+}
+
+public string without_mnemonic (string label) {
+    // Labels in other scripts have the letter behind them: "追加(_A)"
+    var start = label.index_of ("(_");
+    var end = start >= 0 ? label.index_of (")", start) : -1;
+    var text = end >= 0 ? label.splice (start, end + 1) : label;
+    return text.replace ("_", "").strip ();
+}
+
+// The words of @source, which has a mnemonic, on a button without one
+public void bind_button_label (Gtk.Button source, Gtk.Button target) {
+    source.bind_property ("label", target, "label", SYNC_CREATE, (binding, from, ref to) => {
+        to.set_string (without_mnemonic ((string) from));
+        return true;
+    });
+}
+
 public string get_time_difference_message (double offset) {
     var diff = (double) offset / (double) TimeSpan.HOUR;
     var diff_string = "%.0f".printf (diff.abs ());

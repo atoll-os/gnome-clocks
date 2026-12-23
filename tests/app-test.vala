@@ -353,9 +353,24 @@ void test_ring_time_label () {
     var time = new DateTime.now_local ().add_minutes (7 * 60 + 20);
     chooser.seconds = time.get_hour () * 3600 + time.get_minute () * 60;
     iterate ();
-    assert_true (label.label.has_prefix ("Rings in 7 hours"));
+    assert_true (label.label.has_prefix ("Rings in \u20687 hours"));
     window.visible_dialog.force_close ();
     iterate (200);
+}
+
+// The button at the bottom says the same as the one in the header bar, whose
+// label is translated with a mnemonic
+void test_bottom_label () {
+    assert_cmpstr (Utils.without_mnemonic ("_Add"), EQ, "Add");
+    assert_cmpstr (Utils.without_mnemonic ("Hin_zufügen"), EQ, "Hinzufügen");
+    assert_cmpstr (Utils.without_mnemonic ("追加(_A)"), EQ, "追加");
+    foreach (unowned var page in new string[] { "world", "alarm" }) {
+        ((Gtk.Widget) window).activate_action ("set-page", "s", page);
+        var button = (Gtk.Button) find<Gtk.Button> (open_dialog ().child, "pill");
+        assert_cmpstr (button.label, EQ, "Add");
+        window.visible_dialog.force_close ();
+        iterate (200);
+    }
 }
 
 // The minimum width of what is shown, in the narrow window of a phone
@@ -470,6 +485,7 @@ int main (string[] args) {
     Test.add_func ("/dialogs/type-alarm", test_type_alarm);
     Test.add_func ("/dialogs/type-timer", test_type_timer);
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
+    Test.add_func ("/dialogs/bottom-label", test_bottom_label);
     Test.add_func ("/layout/narrow", test_narrow);
 
     try {
