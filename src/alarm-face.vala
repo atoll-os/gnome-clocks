@@ -51,6 +51,7 @@ public class Face : Adw.Bin, Clocks.Clock {
         deleted_alarms = new DeletedItems (alarms, (n) => {
             return ngettext ("Alarm deleted", "%u alarms deleted", n).printf (n);
         });
+        deleted_alarms.restoring.connect ((item) => ((Item) item).skip_passed_ring_time ());
         settings = new GLib.Settings ("org.gnome.clocks");
 
         sorted_alarms = new Gtk.SortListModel (

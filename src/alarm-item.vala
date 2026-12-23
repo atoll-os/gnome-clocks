@@ -213,6 +213,15 @@ private class Item : Object, ContentItem {
         state = State.READY;
     }
 
+    // An alarm whose time passed while it was deleted rings the next time,
+    // not late as soon as it is back
+    public void skip_passed_ring_time () {
+        var now = Utils.WallClock.get_default ().date_time;
+        if (ring_time != null && now.compare ((!) ring_time) > 0) {
+            reset ();
+        }
+    }
+
     private GLib.DateTime next_ring_time () {
         var wallclock = Utils.WallClock.get_default ();
         var now = wallclock.date_time;

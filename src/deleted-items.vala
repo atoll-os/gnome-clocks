@@ -32,6 +32,9 @@ public class DeletedItems : Object {
     private GenericArray<ContentItem> items = new GenericArray<ContentItem> ();
     private Adw.Toast? toast = null;
 
+    // Undo is about to add @item to the store again
+    public signal void restoring (ContentItem item);
+
     public DeletedItems (ContentStore store, owned TitleFunc title_func) {
         this.store = store;
         this.title_func = (owned) title_func;
@@ -67,6 +70,7 @@ public class DeletedItems : Object {
             var item = restored[i];
             // The item may be back already, through the setting
             if (store.find ((other) => other.is_same (item)) == null) {
+                restoring (item);
                 store.add (item);
             }
         }

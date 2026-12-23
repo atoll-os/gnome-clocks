@@ -21,9 +21,12 @@ void iterate (uint milliseconds = 100) {
     }
 }
 
-Variant stored_alarm (string id, bool rings, int[] days = {}) {
-    var now = new DateTime.now_local ();
-    var time = rings ? now.add_seconds (-2) : now.add_hours (2);
+Variant stored_alarm (string id, bool rings) {
+    return stored_alarm_in (id, rings ? -2 : 7200);
+}
+
+Variant stored_alarm_in (string id, int seconds) {
+    var time = new DateTime.now_local ().add_seconds (seconds);
     var builder = new VariantBuilder (new VariantType ("a{sv}"));
     builder.add ("{sv}", "name", new Variant.string (id));
     builder.add ("{sv}", "id", new Variant.string (id));
@@ -149,6 +152,71 @@ void test_delete_ringing () {
     iterate ();
     assert_null (window.ringing_window);
     assert_cmpuint (count_alarms (), EQ, 0);
+    clear ();
+}
+
+void press_undo () {
+    var overlay = (Gtk.Widget) find<Adw.ToastOverlay> (window);
+    // The toast comes after the content of the overlay
+    var button = find<Gtk.Button> ((Gtk.Widget) overlay.get_last_child ());
+    assert_nonnull (button);
+    assert_cmpstr (((Gtk.Button) button).label, EQ, "_Undo");
+    ((Gtk.Button) button).clicked ();
+    iterate ();
+}
+
+// Undo after the ring time of a deleted alarm: it must not ring late
+void check_late_undo (Alarm.Item alarm) {
+    while (((DateTime) alarm.ring_time).compare (new DateTime.now_local ()) >= 0) {
+        iterate ();
+    }
+    let_ring ();
+    assert_null (window.ringing_window);
+
+    press_undo ();
+    let_ring ();
+    assert_null (window.ringing_window);
+    assert_true (alarm.state == Alarm.Item.State.READY);
+    assert_true (alarm.active);
+    assert_true (((DateTime) alarm.ring_time).difference (new DateTime.now_local ()) > 23 * TimeSpan.HOUR);
+    // The setting has the new time, too
+    var stored = (Alarm.Item) Alarm.Item.deserialize (
+        new GLib.Settings ("org.gnome.clocks").get_value ("alarms").get_child_value (0));
+    assert_true (((DateTime) stored.ring_time).equal ((DateTime) alarm.ring_time));
+    clear ();
+}
+
+void test_undo_late () {
+    set_alarms ({ stored_alarm_in ("a", 2) });
+    var row = (Alarm.Row) find<Alarm.Row> (window);
+    var alarm = row.alarm;
+    row.remove_alarm ();
+    check_late_undo (alarm);
+}
+
+void test_undo_late_snoozing () {
+    set_alarms ({ stored_alarm ("a", true) });
+    let_ring ();
+    var row = (Alarm.Row) find<Alarm.Row> (window);
+    var alarm = row.alarm;
+    alarm.snooze_minutes = 0;
+    alarm.snooze ();
+    assert_true (alarm.state == Alarm.Item.State.SNOOZING);
+    row.remove_alarm ();
+    check_late_undo (alarm);
+}
+
+// In time, Undo leaves the ring time alone
+void test_undo_in_time () {
+    set_alarms ({ stored_alarm ("a", false) });
+    var row = (Alarm.Row) find<Alarm.Row> (window);
+    var alarm = row.alarm;
+    var ring_time = (DateTime) alarm.ring_time;
+    row.remove_alarm ();
+    iterate ();
+    press_undo ();
+    assert_cmpuint (count_alarms (), EQ, 1);
+    assert_true (((DateTime) alarm.ring_time).equal (ring_time));
     clear ();
 }
 
@@ -393,6 +461,9 @@ int main (string[] args) {
     Test.add_func ("/app/close", test_close);
     Test.add_func ("/app/close-main", test_close_main);
     Test.add_func ("/app/delete-ringing", test_delete_ringing);
+    Test.add_func ("/app/undo-in-time", test_undo_in_time);
+    Test.add_func ("/app/undo-late", test_undo_late);
+    Test.add_func ("/app/undo-late-snoozing", test_undo_late_snoozing);
     Test.add_func ("/app/timer", test_timer);
     Test.add_func ("/app/timer-stop", test_timer_stop);
 
