@@ -152,7 +152,13 @@ public class Face : Adw.Bin, Clocks.Clock {
             show_ring_time_toast (item);
             save ();
         });
-        item.notify["state"].connect (update_wakeup);
+        item.notify["state"].connect (() => {
+            update_wakeup ();
+            // A missed alarm keeps its notification, it tells of it
+            if (item.state == Item.State.READY || item.state == Item.State.SNOOZING) {
+                GLib.Application.get_default ().withdraw_notification (item.notification_id);
+            }
+        });
     }
 
     private void delete_alarm (Item alarm) {

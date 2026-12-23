@@ -39,8 +39,6 @@ public class Window : Adw.ApplicationWindow {
     [GtkChild]
     private unowned Adw.NavigationPage world_subpage;
     [GtkChild]
-    private unowned Adw.NavigationPage alarm_subpage;
-    [GtkChild]
     private unowned Adw.ViewStack stack;
     [GtkChild]
     private unowned World.Face world;
@@ -48,8 +46,6 @@ public class Window : Adw.ApplicationWindow {
     private unowned Alarm.Face alarm;
     [GtkChild]
     private unowned World.Standalone world_standalone;
-    [GtkChild]
-    private unowned Alarm.RingingPanel alarm_ringing_panel;
     [GtkChild]
     private unowned Stopwatch.Face stopwatch;
     [GtkChild]
@@ -62,6 +58,9 @@ public class Window : Adw.ApplicationWindow {
     private Binding? bind_new_label = null;
 
     private bool inited = false;
+
+    // While something rings
+    public RingingWindow? ringing_window { get; private set; default = null; }
 
     construct {
         install_action ("set-page", "s", (Gtk.WidgetActionActivateFunc) on_set_page);
@@ -107,15 +106,12 @@ public class Window : Adw.ApplicationWindow {
             Utils.WallClock.get_default ().seconds_precision = false;
         });
 
+        // This window stays as it is, also when it is kept hidden in the
+        // background for the alarms and timers (see Wakeup)
         alarm.ring.connect ((w, a) => {
-            if (!visible) {
-                // A window kept in the background for the alarms and timers (see Wakeup)
-                present ();
-            }
-            close_standalone ();
-            stack.visible_child = w;
-            alarm_ringing_panel.alarm = a;
-            navigation_view.push (alarm_subpage);
+            var ringing = ensure_ringing_window ();
+            ringing.add_alarm (a);
+            ringing.present ();
         });
 
         // Immediately check if we need to notify the user about alarms
@@ -126,11 +122,11 @@ public class Window : Adw.ApplicationWindow {
             stopwatch_stack_page.needs_attention = (stopwatch.state == Stopwatch.Face.State.RUNNING);
         });
 
-        timer.ring.connect ((w) => {
-            close_standalone ();
-            stack.visible_child = w;
+        timer.ring.connect ((w, t) => {
+            var ringing = ensure_ringing_window ();
+            ringing.add_timer (t);
+            ringing.present ();
         });
-
 
         timer.notify["is-running"].connect ((w) => {
             var timer_stack_page = stack.get_page (timer);
@@ -140,6 +136,19 @@ public class Window : Adw.ApplicationWindow {
         if (Config.PROFILE == "Devel") {
             add_css_class ("devel");
         }
+    }
+
+    private RingingWindow ensure_ringing_window () {
+        if (ringing_window == null) {
+            ringing_window = new RingingWindow ((Gtk.Application) application);
+            ((RingingWindow) ringing_window).finished.connect (() => {
+                var finished = (RingingWindow) ringing_window;
+                ringing_window = null;
+                finished.destroy ();
+                ((Application) application).drop_hidden_window ();
+            });
+        }
+        return (RingingWindow) ringing_window;
     }
 
     private void on_new_activate () {
@@ -157,7 +166,8 @@ public class Window : Adw.ApplicationWindow {
 
     public override bool close_request () {
         // Keep the alarms and timers ticking while the system is asked to wake up for them
-        hide_on_close = Alarm.Wakeup.get_default ().keeps_running;
+        // and let what rings go on ringing
+        hide_on_close = Alarm.Wakeup.get_default ().keeps_running || ringing_window != null;
         save_window_state ();
         return base.close_request ();
     }
@@ -189,7 +199,8 @@ public class Window : Adw.ApplicationWindow {
 
     [GtkCallback]
     private void on_window_active () {
-        if (is_active) {
+        // The notification is a way to stop what rings
+        if (is_active && ringing_window == null) {
             ((Application) application).withdraw_notifications ();
         }
     }
@@ -302,20 +313,11 @@ public class Window : Adw.ApplicationWindow {
 
     [GtkCallback]
     private void visible_page_changed () {
-        if (navigation_view.visible_page == alarm_subpage) {
-            title = _("Alarm");
-        } else if (navigation_view.visible_page == world_subpage) {
+        if (navigation_view.visible_page == world_subpage) {
             title = world_standalone.title;
         } else {
             title = _("Clocks");
         }
-
-        deletable = (navigation_view.visible_page != alarm_subpage);
-    }
-
-    [GtkCallback]
-    private void alarm_dismissed () {
-        navigation_view.pop ();
     }
 
     private void close_standalone () {

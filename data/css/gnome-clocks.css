@@ -16,8 +16,7 @@
 	font-size: 18pt;
 }
 
-.clocks-standalone-label,
-.clocks-ringing-label {
+.clocks-standalone-label {
 	font-size: 6em;
 	font-weight: 300;
 }
@@ -27,9 +26,30 @@
 	font-weight: 300;
 }
 
-.clocks-ringing-title {
-	font-size: 1.5em;
-	font-weight: bold;
+/* What rings. The buttons differ in size, color and place. */
+
+.ringing-time {
+	/* As large at any text size, it fits the width of a phone */
+	font-size: 72px;
+	font-weight: 300;
+}
+
+.ringing-later,
+.ringing-stop {
+	border-radius: 24px;
+}
+
+.ringing-later {
+	min-height: 96px;
+}
+
+.ringing-stop {
+	min-height: 60px;
+	font-size: 1.2em;
+}
+
+.ringing-detail {
+	font-weight: normal;
 }
 
 .clocks-alarm-setup-time {

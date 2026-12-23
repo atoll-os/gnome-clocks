@@ -461,11 +461,6 @@ public class Bell : Object {
     private Gtk.MediaFile media_file;
     private GLib.File file;
 
-    // The sound went quiet: it played to its end or was stopped. The
-    // looping alarm bell never ends by itself, so in practice this tells
-    // the timer face when its one-shot bell is over.
-    public signal void ended ();
-
     public Bell (GLib.File sound) {
         if (sound == null) {
             warning ("Sound is missing");
@@ -475,31 +470,18 @@ public class Bell : Object {
         file = sound;
     }
 
-    private void ring_real (bool repeat) {
+    // Plays the sound over and over until stop ()
+    public void ring () {
         media_file = Gtk.MediaFile.for_file (file);
 
-        media_file.set_loop (repeat);
+        media_file.set_loop (true);
         media_file.notify["prepared"].connect (() => {
             if (!media_file.has_audio) {
                 warning ("Invalid sound");
             }
         });
-        // The stream ends the sound by flipping its "ended" property.
-        // The looping alarm bell never reaches its end; the one-shot
-        // timer bell does.
-        media_file.notify["ended"].connect (() => {
-            ended ();
-        });
 
         media_file.play_now ();
-    }
-
-    public void ring_once () {
-        ring_real (false);
-    }
-
-    public void ring () {
-        ring_real (true);
     }
 
     public void stop () {

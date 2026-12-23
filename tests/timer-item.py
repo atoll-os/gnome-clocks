@@ -95,6 +95,22 @@ check("reset returns to the full 2:00", lines and lines[-1] == "countdown 0 2 0"
 lines = after("remaining")
 check("  with the whole span back", lines and lines[-1] == "remaining 120")
 
+# 5. a timer that ran out goes on for a minute, and keeps its duration
+say("new 0 2 0")
+after("start")
+after("advance 121")
+after("extend 60")
+lines = after("remaining")
+check("extended after it ran out: 60 seconds left", lines and lines[-1] == "remaining 60")
+lines = after("advance 61")
+check("  it rings again", "ring" in lines)
+lines = after("remaining")
+check("  and still is a timer of 2:00", lines and lines[-1] == "remaining 120")
+after("start")
+say("extend 60")
+lines = after("remaining")
+check("a running timer is not extended", lines and lines[-1] == "remaining 120")
+
 say("quit")
 driver.wait(5)
 print("%d failed" % failed if failed else "all passed")

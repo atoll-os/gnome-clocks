@@ -5,10 +5,10 @@ data/org.gnome.clocks.gschema.xml.in
 data/org.gnome.clocks.metainfo.xml.in.in
 data/ui/alarm-day-picker-row.ui
 data/ui/alarm-face.ui
-data/ui/alarm-ringing-panel.ui
 data/ui/alarm-row.ui
 data/ui/alarm-setup-dialog.ui
 data/ui/header-bar.ui
+data/ui/ringing-window.ui
 data/ui/shortcuts-dialog.ui
 data/ui/sound-chooser.ui
 data/ui/stopwatch-face.ui
@@ -31,6 +31,7 @@ src/alarm-sound-model.vala
 src/application.vala
 src/deleted-items.vala
 src/main.vala
+src/ringing-window.vala
 src/stopwatch-face.vala
 src/stopwatch-laps-row.vala
 src/timer-face.vala

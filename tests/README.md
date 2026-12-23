@@ -45,8 +45,8 @@ watches the fake services through the timer's whole life:
 
 * `wakeup` — the fixed tree registers the running timer
   (`Set("timer-…"`, ~a minute ahead), drops the registration when its
-  ring starts (`Set(…, 0)`), and holds a logind sleep inhibitor while
-  the one-shot bell rings.
+  ring starts (`Set(…, 0)`), and holds a logind sleep inhibitor until
+  the script clicks "Stop" in the window that comes up.
 * `baseline` — the unfixed behaviour instead: no `Set` and no
   inhibitor during the timer's whole life. Run it against a build
   without the fix; together the two runs are the before/after

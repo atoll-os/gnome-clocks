@@ -194,6 +194,12 @@ private class Item : Object, ContentItem {
         Object (id: id);
     }
 
+    public string notification_id {
+        owned get {
+            return "alarm-clock-elapsed-" + id;
+        }
+    }
+
     private void setup_notification () {
         notification = new GLib.Notification (_("Alarm"));
         notification.set_body (name);
@@ -237,7 +243,7 @@ private class Item : Object, ContentItem {
 
     private void ring () {
         var app = (Clocks.Application) GLib.Application.get_default ();
-        app.send_notification ("alarm-clock-elapsed", notification);
+        app.send_notification (notification_id, notification);
         // Only now is it certain which sound is wanted
         bell = new Utils.Bell (sound_file);
         bell.ring ();

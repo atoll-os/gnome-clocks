@@ -101,17 +101,6 @@
                 </child>
               </object>
             </child>
-            <child>
-              <object class="AdwNavigationPage" id="alarm_subpage">
-                <property name="title" translatable="yes">Alarm Ringing</property>
-                <property name="can-pop">False</property>
-                <child>
-                  <object class="ClocksAlarmRingingPanel" id="alarm_ringing_panel">
-                    <signal name="dismiss" handler="alarm_dismissed"/>
-                  </object>
-                </child>
-              </object>
-            </child>
           </object>
         </child>
       </object>
