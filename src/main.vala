@@ -25,6 +25,13 @@ int main (string[] args) {
 
     Environment.set_application_name (_("Clocks"));
 
+    // Everything Clocks plays is an alarm, a timer or a preview of one. The
+    // role lets the sound server give them a volume of their own.
+    // GtkMediaFile has no property for it, but GStreamer's pulsesink goes
+    // through libpulse, which reads it from here. No overwrite, so that a
+    // user's own value stays.
+    Environment.set_variable ("PULSE_PROP_media.role", "Alarm", false);
+
     var app = new Clocks.Application ();
     return app.run (args);
 }
