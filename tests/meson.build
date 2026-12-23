@@ -85,11 +85,12 @@ endif
 dbus_run_session = find_program('dbus-run-session', required: false)
 xvfb_run = find_program('xvfb-run', required: false)
 if xvfb_run.found() and dbus_run_session.found()
-  foreach part : ['app', 'dialogs']
+  # servers of their own, xvfb-run may choose one number twice at the same time
+  foreach part, server : {'app': '100', 'dialogs': '200', 'layout': '300'}
     test(
       part,
       dbus_run_session,
-      args: ['--', xvfb_run, '-a', '-s', '-screen 0 1280x1024x24', app_test, '-p', '/' + part],
+      args: ['--', xvfb_run, '-a', '-n', server, '-s', '-screen 0 1280x1024x24', app_test, '-p', '/' + part],
       env: {
         'GSETTINGS_BACKEND': 'memory',
         'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),

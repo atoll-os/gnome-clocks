@@ -61,6 +61,7 @@
         <child>
           <object class="GtkBox">
             <property name="spacing">12</property>
+            <property name="margin-start">12</property>
             <child>
               <object class="GtkSwitch" id="toggle">
                 <property name="valign">center</property>
@@ -68,7 +69,7 @@
               </object>
             </child>
             <child>
-              <object class="GtkButton">
+              <object class="GtkButton" id="delete_button">
                 <property name="tooltip-text" translatable="yes">Delete</property>
                 <property name="halign">center</property>
                 <property name="valign">center</property>

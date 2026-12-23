@@ -153,13 +153,59 @@
 	padding: 6px 12px;
 }
 
+.narrow headerbar menubutton > button,
 .narrow dialog headerbar button {
 	min-width: 38px;
 	min-height: 38px;
 }
 
+.narrow button.pill {
+	min-height: 28px;
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+
+.narrow .stopped-stopwatch label,
+.narrow .running-stopwatch label,
+.narrow .paused-stopwatch label {
+	font-size: 64px;
+}
+
+.narrow .stopped-stopwatch .milliseconds-label,
+.narrow .running-stopwatch .milliseconds-label,
+.narrow .paused-stopwatch .milliseconds-label {
+	font-size: 46px;
+}
+
+.narrow viewswitcher button {
+	min-height: 48px;
+}
+
+/* Four words side by side */
+.narrow viewswitcher button label {
+	font-size: min(9pt, 14px);
+}
+
+.narrow row button.circular,
 .narrow .time-chooser button {
 	min-width: 48px;
 	min-height: 48px;
 	padding: 0;
+}
+
+.narrow .day-picker button.circular {
+	min-width: 0;
+}
+
+/* The border is part of the target, but not of the picture */
+.narrow row switch {
+	border: 11px solid transparent;
+	border-right-width: 6px;
+	border-left-width: 6px;
+	border-radius: 9999px;
+	background-clip: padding-box;
+}
+
+.narrow .quick-timer {
+	min-height: 38px;
 }

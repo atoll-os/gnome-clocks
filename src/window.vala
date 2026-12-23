@@ -33,6 +33,8 @@ public class Window : Adw.ApplicationWindow {
     [GtkChild]
     private unowned Adw.ToastOverlay toast_overlay;
     [GtkChild]
+    private unowned Gtk.Box new_bar;
+    [GtkChild]
     private unowned Adw.NavigationView navigation_view;
     [GtkChild]
     private unowned Adw.NavigationPage main_page;
@@ -83,6 +85,9 @@ public class Window : Adw.ApplicationWindow {
         Object (application: app);
 
         add_action_entries (ACTION_ENTRIES, this);
+
+        header_bar.notify["narrow"].connect (update_narrow);
+        header_bar.notify["button-mode"].connect (update_narrow);
 
         settings = new Settings ("org.gnome.clocks.state.window");
         settings.delay ();
@@ -136,6 +141,15 @@ public class Window : Adw.ApplicationWindow {
         if (Config.PROFILE == "Devel") {
             add_css_class ("devel");
         }
+    }
+
+    private void update_narrow () {
+        if (header_bar.narrow) {
+            add_css_class ("narrow");
+        } else {
+            remove_css_class ("narrow");
+        }
+        new_bar.visible = header_bar.narrow && header_bar.button_mode == NEW;
     }
 
     private RingingWindow ensure_ringing_window () {

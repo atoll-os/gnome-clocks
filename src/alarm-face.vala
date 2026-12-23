@@ -24,6 +24,7 @@ namespace Alarm {
 public class Face : Adw.Bin, Clocks.Clock {
     public PanelId panel_id { get { return ALARM; } }
     public ButtonMode button_mode { get; set; default = NEW; }
+    public bool narrow { get; set; default = false; }
     // Translators: Tooltip for the + button
     public string? new_label { get; default = _("New Alarm"); }
 
@@ -88,6 +89,7 @@ public class Face : Adw.Bin, Clocks.Clock {
         listbox.bind_model (sorted_alarms, (item) => {
             var row = new Row ((Item) item);
 
+            bind_property ("narrow", row, "narrow", SYNC_CREATE);
             row.remove_alarm.connect (() => delete_alarm ((Item) item));
 
             return row;
@@ -322,6 +324,7 @@ public class Face : Adw.Bin, Clocks.Clock {
 
     private void reset_view () {
         stack.visible_child = alarms.get_n_items () == 0 ? empty_view : list_view;
+        button_mode = alarms.get_n_items () == 0 ? ButtonMode.EMPTY : ButtonMode.NEW;
     }
 
     public void activate_new () {

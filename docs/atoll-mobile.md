@@ -1,0 +1,37 @@
+# Clocks on a phone
+
+What Atoll changes in GNOME Clocks 51 and why. Measured at 360x780 logical pixels in German, with
+invented alarms, at text size 1.0 and 1.5.
+
+## What gets in the way
+
+| On a phone I want to | Clocks 51.0 |
+| --- | --- |
+| stop what rings | a page inside the main window; Escape, a second alarm or a timer leads off it while the bell goes on, and no button is left to stop it |
+| hear that a timer ran out | one short sound, and no page to answer it |
+| take back a deleted alarm | gone at a tap on the small x in its row |
+| read large text | the switch of an alarm and the Timer tab are out of the window |
+| set 06:30 | up to 24 taps on 34 px keys; a tap into the number puts a cursor there, so typed digits mix with the old ones |
+| know when it rings | only after it is set |
+
+## What changes
+
+| Change | Where |
+| --- | --- |
+| What rings has a window of its own. "Snooze" is 96 px high, blue and has the focus; "Stop" is smaller, red and below. If two things ring, the second follows. Closing the window snoozes. | everywhere |
+| A timer rings until it is stopped, for five minutes at most. "Keep Going" gives it one more minute. | everywhere |
+| Undo after deleting an alarm, a location or a timer | everywhere |
+| A tap selects the hour or the minute; two digits replace it, and after the hour come the minutes | everywhere |
+| "Rings in 7 hours, 20 minutes" while setting an alarm | everywhere |
+| New Alarm, Add Location, New Timer and a dialog's main button at the bottom, buttons of 48 px | narrow window |
+| An alarm's row has no x; "Remove Alarm" is in its dialog | narrow window |
+| Large numbers stop growing where they would not fit | everywhere |
+
+The time is chosen in one widget, `ClocksTimeChooser` (`src/time-chooser.vala`). Clocks knows only its
+`seconds` and its signal `changed`: a time picker from another library goes in there.
+
+## Over the lock
+
+The window has the Wayland app ID `org.gnome.clocks.Ringing`, so that a lock screen can show this window
+and nothing else of Clocks. The shell has to know it; until then the notification with its buttons is
+what shows on the lock screen.

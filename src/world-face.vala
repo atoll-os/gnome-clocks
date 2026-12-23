@@ -173,6 +173,7 @@ public class Face : Adw.Bin, Clocks.Clock {
 
     private void reset_view () {
         stack.visible_child = locations.get_n_items () == 0 ? empty_view : list_view;
+        button_mode = locations.get_n_items () == 0 ? ButtonMode.EMPTY : ButtonMode.NEW;
     }
 }
 

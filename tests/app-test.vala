@@ -191,7 +191,7 @@ void test_timer_stop () {
 
 // Opens the dialog for a new alarm, location or timer
 Adw.Dialog open_dialog () {
-    // The sounds are found once Clocks is installed, which does not matter here
+    // See main ()
     Test.log_set_fatal_handler ((domain, levels, message) => !message.contains ("Sound file"));
     ((Gtk.Widget) window).activate_action ("win.new", null);
     iterate (200);
@@ -199,9 +199,18 @@ Adw.Dialog open_dialog () {
     return (Adw.Dialog) window.visible_dialog;
 }
 
+// The focus moves when the window has it, which takes longer on a busy machine
+void wait_for_focus (Gtk.SpinButton spin_button) {
+    for (var i = 0; i < 100 && !spin_button.get_delegate ().has_focus; i++) {
+        iterate (50);
+    }
+    assert_true (spin_button.get_delegate ().has_focus);
+}
+
 // Digits as they are typed on the on-screen keyboard
 void type_text (Gtk.SpinButton spin_button, string text) {
     spin_button.grab_focus ();
+    wait_for_focus (spin_button);
     iterate (50);
     int start, end;
     assert_true (spin_button.get_selection_bounds (out start, out end));
@@ -232,11 +241,11 @@ void test_type_alarm () {
     var fields = spin_buttons (dialog);
     assert_cmpint (fields.length, EQ, 2);
     assert_true (((Gtk.Text) fields[0].get_delegate ()).input_purpose == Gtk.InputPurpose.DIGITS);
-    assert_true (fields[0].get_delegate ().has_focus);
+    wait_for_focus (fields[0]);
 
     type_text (fields[0], "7");
     // No hour begins with 7, so the minutes are next
-    assert_true (fields[1].get_delegate ().has_focus);
+    wait_for_focus (fields[1]);
     type_text (fields[1], "05");
     // Without leaving the field
     var item = new Alarm.Item ();
@@ -245,7 +254,7 @@ void test_type_alarm () {
     assert_cmpint (item.time.minute, EQ, 5);
 
     type_text (fields[0], "1");
-    assert_true (fields[0].get_delegate ().has_focus);
+    wait_for_focus (fields[0]);
     dialog.force_close ();
     iterate (200);
 }
@@ -281,9 +290,97 @@ void test_ring_time_label () {
     iterate (200);
 }
 
+// The minimum width of what is shown, in the narrow window of a phone
+bool assert_fits (Gtk.Widget widget, string name) {
+    int min;
+    widget.measure (Gtk.Orientation.HORIZONTAL, -1, out min, null, null, null);
+    if (min <= 360) {
+        return true;
+    }
+
+    // Tell what is the reason
+    var fits = true;
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        fits &= assert_fits (child, name + " " + child.get_css_name ());
+    }
+    if (fits) {
+        Test.message ("%s needs %i px", name, min);
+        Test.fail ();
+    }
+    return false;
+}
+
+// Buttons that a thumb can hit
+void assert_targets (Gtk.Widget widget, string name) {
+    if (!widget.get_mapped () || widget is Adw.Banner) {
+        return;
+    }
+    if ((widget is Gtk.Button || widget is Gtk.Switch) && !(widget.parent is Gtk.MenuButton && widget.parent.parent is Gtk.Text)) {
+        Graphene.Rect bounds;
+        widget.compute_bounds (widget, out bounds);
+        // Seven days share the width of one row
+        var width = widget.parent.has_css_class ("day-picker") ? 40 : 48;
+        if (bounds.get_width () < width || bounds.get_height () < 48) {
+            Test.message ("%s: a %s of %g × %g px", name, widget.get_type ().name (),
+                          bounds.get_width (), bounds.get_height ());
+            Test.fail ();
+        }
+    }
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        assert_targets (child, name);
+    }
+}
+
+void check_dialog (string name) {
+    var dialog = open_dialog ();
+    assert_fits (dialog.child, name);
+    assert_targets (dialog.child, name);
+    dialog.force_close ();
+    iterate (200);
+}
+
+void test_narrow () {
+    var settings = (Gtk.Settings) Gtk.Settings.get_default ();
+    var dpi = settings.gtk_xft_dpi;
+    // A phone has no buttons for windows
+    settings.gtk_decoration_layout = ":";
+    set_alarms ({ stored_alarm ("An alarm with a name that does not fit in a single line", false) });
+    window.set_default_size (360, 700);
+
+    foreach (var scale in new double[] { 1.0, 1.5 }) {
+        settings.gtk_xft_dpi = (int) (96 * 1024 * scale);
+        foreach (unowned var page in new string[] { "world", "alarm", "stopwatch", "timer" }) {
+            ((Gtk.Widget) window).activate_action ("set-page", "s", page);
+            iterate (200);
+            var name = "%s at %g".printf (page, scale);
+            assert_fits (window.content, name);
+            assert_targets (window.content, name);
+            if (page != "stopwatch") {
+                check_dialog (name + ", dialog");
+            }
+        }
+        var item = start_timer ("A timer with a name that does not fit in a single line");
+        iterate (200);
+        assert_fits (window.content, "running timer at %g".printf (scale));
+        assert_targets (window.content, "running timer at %g".printf (scale));
+        item.state = Clocks.Timer.Item.State.PAUSED;
+        iterate (200);
+        assert_targets (window.content, "paused timer at %g".printf (scale));
+        item.state = Clocks.Timer.Item.State.STOPPED;
+    }
+    settings.gtk_xft_dpi = dpi;
+    clear ();
+}
+
 int main (string[] args) {
     Test.init (ref args);
-    // A sound that cannot be played is no failure here
+    // A sound that cannot be played is no failure here, and the files are
+    // found only once Clocks is installed
+    Log.set_default_handler ((domain, levels, message) => {
+        if (!message.contains ("Sound file")) {
+            Log.default_handler (domain, levels, message);
+        }
+    });
     Log.set_always_fatal (LogLevelFlags.LEVEL_CRITICAL | LogLevelFlags.LEVEL_ERROR);
 
     app = new Clocks.Application ();
@@ -302,6 +399,7 @@ int main (string[] args) {
     Test.add_func ("/dialogs/type-alarm", test_type_alarm);
     Test.add_func ("/dialogs/type-timer", test_type_timer);
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
+    Test.add_func ("/layout/narrow", test_narrow);
 
     try {
         app.register ();

@@ -1,6 +1,9 @@
 # Tests
 
-`alarm-wakeup`, `alarm-sound`, `timer-wakeup` and `timer-item` run under `meson test`.
+`alarm-wakeup`, `alarm-sound`, `timer-wakeup`, `timer-item` and `undo-delete` run under
+`meson test`, and so does `app-test.vala`, the real app in Xvfb, in three parts: `app` (what
+rings), `dialogs` (setting a time) and `layout` (360 px, text 1.0 and 1.5: everything fits
+and every button is large enough for a thumb).
 `alarm-reload-scenario.py` and `timer-wakeup-scenario.py` are
 run by hand instead: they start their own X server and the real app,
 and wait minutes for something to ring.

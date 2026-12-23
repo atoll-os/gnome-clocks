@@ -10,6 +10,8 @@
         <condition>max-width: 600sp</condition>
         <setter object="switcher_bar" property="reveal">True</setter>
         <setter object="header_bar" property="title-widget"/>
+        <setter object="header_bar" property="narrow">True</setter>
+        <setter object="alarm" property="narrow">True</setter>
       </object>
     </child>
     <child>
@@ -18,21 +20,21 @@
       </object>
     </child>
     <child>
-      <object class="AdwToastOverlay" id="toast_overlay">
+      <object class="AdwNavigationView" id="navigation_view">
+        <signal name="notify::visible-page" handler="visible_page_changed"/>
         <child>
-          <object class="AdwNavigationView" id="navigation_view">
-            <signal name="notify::visible-page" handler="visible_page_changed"/>
+          <object class="AdwNavigationPage" id="main_page">
+            <property name="title" translatable="yes">Clocks</property>
             <child>
-              <object class="AdwNavigationPage" id="main_page">
-                <property name="title" translatable="yes">Clocks</property>
+              <object class="AdwToolbarView">
+                <child type="top">
+                  <object class="ClocksHeaderBar" id="header_bar">
+                    <property name="stack">stack</property>
+                    <property name="switcher-bar">switcher_bar</property>
+                  </object>
+                </child>
                 <child>
-                  <object class="AdwToolbarView">
-                    <child type="top">
-                      <object class="ClocksHeaderBar" id="header_bar">
-                        <property name="stack">stack</property>
-                        <property name="switcher-bar">switcher_bar</property>
-                      </object>
-                    </child>
+                  <object class="AdwToastOverlay" id="toast_overlay">
                     <child>
                       <object class="AdwViewStack" id="stack">
                         <property name="hexpand">True</property>
@@ -84,22 +86,43 @@
                         </child>
                       </object>
                     </child>
-                    <child type="bottom">
-                      <object class="AdwViewSwitcherBar" id="switcher_bar">
-                        <property name="stack">stack</property>
+                  </object>
+                </child>
+                <!-- In a narrow window in reach of the thumb, instead of the
+                     button in the header bar -->
+                <child type="bottom">
+                  <object class="GtkBox" id="new_bar">
+                    <property name="visible">False</property>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="action-name">win.new</property>
+                        <property name="label" bind-source="header_bar" bind-property="new-label" bind-flags="sync-create"/>
+                        <property name="hexpand">True</property>
+                        <style>
+                          <class name="pill"/>
+                          <class name="suggested-action"/>
+                        </style>
                       </object>
                     </child>
+                    <style>
+                      <class name="bottom-actions"/>
+                    </style>
+                  </object>
+                </child>
+                <child type="bottom">
+                  <object class="AdwViewSwitcherBar" id="switcher_bar">
+                    <property name="stack">stack</property>
                   </object>
                 </child>
               </object>
             </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwNavigationPage" id="world_subpage">
+            <property name="title" translatable="yes">Clock</property>
             <child>
-              <object class="AdwNavigationPage" id="world_subpage">
-                <property name="title" translatable="yes">Clock</property>
-                <child>
-                  <object class="ClocksWorldStandalone" id="world_standalone"/>
-                </child>
-              </object>
+              <object class="ClocksWorldStandalone" id="world_standalone"/>
             </child>
           </object>
         </child>

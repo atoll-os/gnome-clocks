@@ -25,13 +25,13 @@ public class SetupDialog: Adw.Dialog {
     public Setup timer_setup;
 
     [GtkChild]
-    private unowned Gtk.Box timer_box;
+    private unowned Adw.Bin timer_bin;
     [GtkChild]
     private unowned Gtk.Button start_button;
 
     public SetupDialog () {
         timer_setup = new Setup ();
-        timer_box.prepend (timer_setup);
+        timer_bin.child = timer_setup;
         timer_setup.duration_changed.connect ((duration) => {
             start_button.sensitive = duration != 0;
         });
