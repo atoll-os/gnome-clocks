@@ -99,10 +99,13 @@ public class Application : Adw.Application {
         base.activate ();
 
         var win = ensure_window ();
+        // While something rings its window is enough, unless Clocks would quit
+        // with it: an alarm may snooze
+        if (win.ringing_window == null || !Alarm.Wakeup.get_default ().keeps_running) {
+            win.present ();
+        }
         if (win.ringing_window != null) {
             ((RingingWindow) win.ringing_window).present ();
-        } else {
-            win.present ();
         }
     }
 

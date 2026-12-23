@@ -143,6 +143,23 @@ void test_close_main () {
     clear ();
 }
 
+// Without the wake-up service only the main window keeps Clocks running, and
+// with it an alarm that snoozes
+void test_open_ringing () {
+    set_alarms ({ stored_alarm ("a", true) });
+    let_ring ();
+    window.close ();
+    iterate ();
+    assert_false (window.visible);
+    app.activate ();
+    iterate ();
+    assert_true (window.visible);
+    assert_nonnull (window.ringing_window);
+    press ("ringing-later");
+    assert_true (app.active_window == window);
+    clear ();
+}
+
 void test_delete_ringing () {
     set_alarms ({ stored_alarm ("a", true) });
     let_ring ();
@@ -475,6 +492,7 @@ int main (string[] args) {
     Test.add_func ("/app/two-alarms", test_two_alarms);
     Test.add_func ("/app/close", test_close);
     Test.add_func ("/app/close-main", test_close_main);
+    Test.add_func ("/app/open-ringing", test_open_ringing);
     Test.add_func ("/app/delete-ringing", test_delete_ringing);
     Test.add_func ("/app/undo-in-time", test_undo_in_time);
     Test.add_func ("/app/undo-late", test_undo_late);
