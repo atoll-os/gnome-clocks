@@ -26,6 +26,12 @@ public class Window : Adw.ApplicationWindow {
         { "navigate-forward", on_navigate_forward },
         { "navigate-backward", on_navigate_backward },
         { "about", on_about_activate },
+        // The parameter is the ID of the item
+        { "edit-alarm", on_edit_alarm, "s" },
+        { "delete-alarm", on_delete_alarm, "s" },
+        { "show-location", on_show_location, "s" },
+        { "delete-location", on_delete_location, "s" },
+        { "delete-timer", on_delete_timer, "s" },
     };
 
     [GtkChild]
@@ -167,6 +173,26 @@ public class Window : Adw.ApplicationWindow {
 
     private void on_new_activate () {
         ((Clock) stack.visible_child).activate_new ();
+    }
+
+    private void on_edit_alarm (SimpleAction action, Variant? id) {
+        alarm.edit_by_id ((string) id);
+    }
+
+    private void on_delete_alarm (SimpleAction action, Variant? id) {
+        alarm.delete_by_id ((string) id);
+    }
+
+    private void on_show_location (SimpleAction action, Variant? id) {
+        world.show_by_id ((string) id);
+    }
+
+    private void on_delete_location (SimpleAction action, Variant? id) {
+        world.delete_by_id ((string) id);
+    }
+
+    private void on_delete_timer (SimpleAction action, Variant? id) {
+        timer.delete_by_id ((string) id);
     }
 
     public void show_world () {

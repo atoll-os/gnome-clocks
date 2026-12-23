@@ -33,6 +33,7 @@ src/application.vala
 src/deleted-items.vala
 src/main.vala
 src/ringing-window.vala
+src/row-touch.vala
 src/stopwatch-face.vala
 src/stopwatch-laps-row.vala
 src/timer-face.vala

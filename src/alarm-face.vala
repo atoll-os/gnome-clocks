@@ -93,6 +93,12 @@ public class Face : Adw.Bin, Clocks.Clock {
             bind_property ("narrow", row, "narrow", SYNC_CREATE);
             row.remove_alarm.connect (() => delete_alarm ((Item) item));
 
+#if HAVE_PRIEL
+            var id = ((Item) item).id;
+            new RowTouch (row, "win.delete-alarm", id,
+                          RowTouch.create_menu (_("Edit Alarm"), "win.edit-alarm", "win.delete-alarm", id));
+#endif
+
             return row;
         });
 
@@ -162,6 +168,24 @@ public class Face : Adw.Bin, Clocks.Clock {
                 GLib.Application.get_default ().withdraw_notification (item.notification_id);
             }
         });
+    }
+
+    private Item? find_alarm (string id) {
+        return (Item?) alarms.find ((alarm) => ((Item) alarm).id == id);
+    }
+
+    internal void edit_by_id (string id) {
+        var alarm = find_alarm (id);
+        if (alarm != null) {
+            edit ((Item) alarm);
+        }
+    }
+
+    internal void delete_by_id (string id) {
+        var alarm = find_alarm (id);
+        if (alarm != null) {
+            delete_alarm ((Item) alarm);
+        }
     }
 
     private void delete_alarm (Item alarm) {

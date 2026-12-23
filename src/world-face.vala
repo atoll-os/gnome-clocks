@@ -68,9 +68,16 @@ public class Face : Adw.Bin, Clocks.Clock {
         listbox.bind_model (sorted_locations, (item) => {
             var row = new Row ((Item) item);
 
-            row.remove_clock.connect (() => {
-                ((Clocks.Window) get_root ()).add_toast (deleted_locations.delete ((Item) item));
-            });
+            row.remove_clock.connect (() => delete_location ((Item) item));
+
+#if HAVE_PRIEL
+            // The current location is not in the list to stay
+            if (!((Item) item).automatic) {
+                var id = ((Item) item).id;
+                new RowTouch (row, "win.delete-location", id,
+                              RowTouch.create_menu (_("Open"), "win.show-location", "win.delete-location", id));
+            }
+#endif
 
             return row;
         });
@@ -103,6 +110,28 @@ public class Face : Adw.Bin, Clocks.Clock {
     [GtkCallback]
     private void item_activated (Gtk.ListBox list, Gtk.ListBoxRow row) {
         show_standalone (((Row) row).location);
+    }
+
+    private void delete_location (Item location) {
+        ((Clocks.Window) get_root ()).add_toast (deleted_locations.delete (location));
+    }
+
+    private Item? find_location (string id) {
+        return (Item?) locations.find ((location) => ((Item) location).id == id);
+    }
+
+    internal void show_by_id (string id) {
+        var location = find_location (id);
+        if (location != null) {
+            show_standalone ((Item) location);
+        }
+    }
+
+    internal void delete_by_id (string id) {
+        var location = find_location (id);
+        if (location != null && !((Item) location).automatic) {
+            delete_location ((Item) location);
+        }
     }
 
     private void load () {
