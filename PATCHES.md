@@ -13,6 +13,7 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | alarm: Reload alarms when the setting changes | Atoll | carried |
 | timer: Keep the deadline in wall-clock time | Atoll | carried |
 | timer: Wake the system for timers through vibeos.Wakeup | Atoll | carried |
+| main: Give alarm sounds the "Alarm" media role | Atoll | carried |
 
 Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The alarm's scheduling is
 tested by `tests/alarm-wakeup.py` (meson test `alarm-wakeup`), the timer's by `tests/timer-wakeup.py`
