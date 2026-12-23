@@ -21,9 +21,12 @@ void iterate (uint milliseconds = 100) {
     }
 }
 
-Variant stored_alarm (string id, bool rings, int[] days = {}) {
-    var now = new DateTime.now_local ();
-    var time = rings ? now.add_seconds (-2) : now.add_hours (2);
+Variant stored_alarm (string id, bool rings) {
+    return stored_alarm_in (id, rings ? -2 : 7200);
+}
+
+Variant stored_alarm_in (string id, int seconds) {
+    var time = new DateTime.now_local ().add_seconds (seconds);
     var builder = new VariantBuilder (new VariantType ("a{sv}"));
     builder.add ("{sv}", "name", new Variant.string (id));
     builder.add ("{sv}", "id", new Variant.string (id));
@@ -140,6 +143,23 @@ void test_close_main () {
     clear ();
 }
 
+// Without the wake-up service only the main window keeps Clocks running, and
+// with it an alarm that snoozes
+void test_open_ringing () {
+    set_alarms ({ stored_alarm ("a", true) });
+    let_ring ();
+    window.close ();
+    iterate ();
+    assert_false (window.visible);
+    app.activate ();
+    iterate ();
+    assert_true (window.visible);
+    assert_nonnull (window.ringing_window);
+    press ("ringing-later");
+    assert_true (app.active_window == window);
+    clear ();
+}
+
 void test_delete_ringing () {
     set_alarms ({ stored_alarm ("a", true) });
     let_ring ();
@@ -149,6 +169,71 @@ void test_delete_ringing () {
     iterate ();
     assert_null (window.ringing_window);
     assert_cmpuint (count_alarms (), EQ, 0);
+    clear ();
+}
+
+void press_undo () {
+    var overlay = (Gtk.Widget) find<Adw.ToastOverlay> (window);
+    // The toast comes after the content of the overlay
+    var button = find<Gtk.Button> ((Gtk.Widget) overlay.get_last_child ());
+    assert_nonnull (button);
+    assert_cmpstr (((Gtk.Button) button).label, EQ, "_Undo");
+    ((Gtk.Button) button).clicked ();
+    iterate ();
+}
+
+// Undo after the ring time of a deleted alarm: it must not ring late
+void check_late_undo (Alarm.Item alarm) {
+    while (((DateTime) alarm.ring_time).compare (new DateTime.now_local ()) >= 0) {
+        iterate ();
+    }
+    let_ring ();
+    assert_null (window.ringing_window);
+
+    press_undo ();
+    let_ring ();
+    assert_null (window.ringing_window);
+    assert_true (alarm.state == Alarm.Item.State.READY);
+    assert_true (alarm.active);
+    assert_true (((DateTime) alarm.ring_time).difference (new DateTime.now_local ()) > 23 * TimeSpan.HOUR);
+    // The setting has the new time, too
+    var stored = (Alarm.Item) Alarm.Item.deserialize (
+        new GLib.Settings ("org.gnome.clocks").get_value ("alarms").get_child_value (0));
+    assert_true (((DateTime) stored.ring_time).equal ((DateTime) alarm.ring_time));
+    clear ();
+}
+
+void test_undo_late () {
+    set_alarms ({ stored_alarm_in ("a", 2) });
+    var row = (Alarm.Row) find<Alarm.Row> (window);
+    var alarm = row.alarm;
+    row.remove_alarm ();
+    check_late_undo (alarm);
+}
+
+void test_undo_late_snoozing () {
+    set_alarms ({ stored_alarm ("a", true) });
+    let_ring ();
+    var row = (Alarm.Row) find<Alarm.Row> (window);
+    var alarm = row.alarm;
+    alarm.snooze_minutes = 0;
+    alarm.snooze ();
+    assert_true (alarm.state == Alarm.Item.State.SNOOZING);
+    row.remove_alarm ();
+    check_late_undo (alarm);
+}
+
+// In time, Undo leaves the ring time alone
+void test_undo_in_time () {
+    set_alarms ({ stored_alarm ("a", false) });
+    var row = (Alarm.Row) find<Alarm.Row> (window);
+    var alarm = row.alarm;
+    var ring_time = (DateTime) alarm.ring_time;
+    row.remove_alarm ();
+    iterate ();
+    press_undo ();
+    assert_cmpuint (count_alarms (), EQ, 1);
+    assert_true (((DateTime) alarm.ring_time).equal (ring_time));
     clear ();
 }
 
@@ -285,9 +370,24 @@ void test_ring_time_label () {
     var time = new DateTime.now_local ().add_minutes (7 * 60 + 20);
     chooser.seconds = time.get_hour () * 3600 + time.get_minute () * 60;
     iterate ();
-    assert_true (label.label.has_prefix ("Rings in 7 hours"));
+    assert_true (label.label.has_prefix ("Rings in \u20687 hours"));
     window.visible_dialog.force_close ();
     iterate (200);
+}
+
+// The button at the bottom says the same as the one in the header bar, whose
+// label is translated with a mnemonic
+void test_bottom_label () {
+    assert_cmpstr (Utils.without_mnemonic ("_Add"), EQ, "Add");
+    assert_cmpstr (Utils.without_mnemonic ("Hin_zufügen"), EQ, "Hinzufügen");
+    assert_cmpstr (Utils.without_mnemonic ("追加(_A)"), EQ, "追加");
+    foreach (unowned var page in new string[] { "world", "alarm" }) {
+        ((Gtk.Widget) window).activate_action ("set-page", "s", page);
+        var button = (Gtk.Button) find<Gtk.Button> (open_dialog ().child, "pill");
+        assert_cmpstr (button.label, EQ, "Add");
+        window.visible_dialog.force_close ();
+        iterate (200);
+    }
 }
 
 // The minimum width of what is shown, in the narrow window of a phone
@@ -392,13 +492,18 @@ int main (string[] args) {
     Test.add_func ("/app/two-alarms", test_two_alarms);
     Test.add_func ("/app/close", test_close);
     Test.add_func ("/app/close-main", test_close_main);
+    Test.add_func ("/app/open-ringing", test_open_ringing);
     Test.add_func ("/app/delete-ringing", test_delete_ringing);
+    Test.add_func ("/app/undo-in-time", test_undo_in_time);
+    Test.add_func ("/app/undo-late", test_undo_late);
+    Test.add_func ("/app/undo-late-snoozing", test_undo_late_snoozing);
     Test.add_func ("/app/timer", test_timer);
     Test.add_func ("/app/timer-stop", test_timer_stop);
 
     Test.add_func ("/dialogs/type-alarm", test_type_alarm);
     Test.add_func ("/dialogs/type-timer", test_type_timer);
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
+    Test.add_func ("/dialogs/bottom-label", test_bottom_label);
     Test.add_func ("/layout/narrow", test_narrow);
 
     try {

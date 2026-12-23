@@ -44,6 +44,8 @@ private class LocationDialog : Adw.Dialog {
     private unowned Gtk.ListBox listbox;
     [GtkChild]
     private unowned Gtk.Button button_add;
+    [GtkChild]
+    private unowned Gtk.Button bottom_button;
 
     private Face world;
     private ListStore locations;
@@ -60,6 +62,8 @@ private class LocationDialog : Adw.Dialog {
     private const int RESULT_COUNT_LIMIT = 12;
 
     public LocationDialog (Face world_face) {
+        Utils.bind_button_label (button_add, bottom_button);
+
         // HACK: We set the key capture widget on the entry
         // rather than the search bar. This way when pressing
         // TAB the widget will continue to get input events.

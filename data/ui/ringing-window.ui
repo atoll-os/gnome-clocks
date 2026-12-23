@@ -122,8 +122,7 @@
                     </child>
                     <child>
                       <object class="GtkButton" id="stop_button">
-                        <property name="label" translatable="yes">_Stop</property>
-                        <property name="use-underline">True</property>
+                        <property name="label" translatable="yes">Stop</property>
                         <style>
                           <class name="ringing-stop"/>
                         </style>

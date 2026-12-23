@@ -19,8 +19,11 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | Show what rings in a window of its own | Atoll | carried |
 | Type a time, and tell when the alarm rings | Atoll | carried |
 | Fit a phone, also with large text | Atoll | carried |
+| Do not ring late after Undo | Atoll | carried |
+| Label the new buttons in every language | Atoll | carried |
+| Keep an alarm that snoozes without the wake-up service | Atoll | carried |
 
-What the last four change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
+What the last seven change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
 
 Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The alarm's scheduling is
 tested by `tests/alarm-wakeup.py` (meson test `alarm-wakeup`), the timer's by `tests/timer-wakeup.py`

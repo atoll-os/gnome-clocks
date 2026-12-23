@@ -115,6 +115,7 @@ internal class SetupDialog : Adw.Dialog {
     }
 
     construct {
+        Utils.bind_button_label (ok_button, bottom_button);
         time_chooser.changed.connect (update_alarm);
         // The time left gets shorter while the dialog is open
         var clock = Utils.WallClock.get_default ();
@@ -135,7 +136,6 @@ internal class SetupDialog : Adw.Dialog {
 
         if (alarm != null) {
             ok_button.label = _("_Done");
-            bottom_button.label = _("Done");
         }
 
         delete_group.visible = alarm != null;
@@ -290,8 +290,8 @@ internal class SetupDialog : Adw.Dialog {
         var time_left = ((GLib.DateTime) alarm.ring_time).difference (new GLib.DateTime.now ());
         // Round the time left up to the next minute.
         // Translators: %s is the time left, such as "7 hours and 20 minutes"
-        ring_time_label.label = _("Rings in %s").printf (
-            Utils.format_time_span (Utils.ceil_time_span (time_left, GLib.TimeSpan.MINUTE), false));
+        ring_time_label.label = _("Rings in %s").printf (Utils.isolate (
+            Utils.format_time_span (Utils.ceil_time_span (time_left, GLib.TimeSpan.MINUTE), false)));
     }
 
     private void update_accessibility () {

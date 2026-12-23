@@ -62,7 +62,6 @@
                     <property name="visible">False</property>
                     <child>
                       <object class="GtkButton" id="bottom_button">
-                        <property name="label" translatable="yes">Add</property>
                         <property name="sensitive" bind-source="ok_button" bind-property="sensitive" bind-flags="sync-create"/>
                         <property name="hexpand">True</property>
                         <signal name="clicked" handler="add" swapped="no"/>
