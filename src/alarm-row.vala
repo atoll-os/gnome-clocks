@@ -38,6 +38,12 @@ private class Row : Gtk.ListBoxRow {
     private unowned Gtk.Revealer repeats_reveal;
 
     [GtkChild]
+    private unowned Gtk.Button delete_button;
+
+    // There is no room for the button then, the dialog has one as well
+    public bool narrow { get; set; default = false; }
+
+    [GtkChild]
     private unowned BindingGroup alarm_binds;
 
     internal signal void remove_alarm ();
@@ -52,6 +58,8 @@ private class Row : Gtk.ListBoxRow {
 
             return true;
         });
+
+        bind_property ("narrow", delete_button, "visible", SYNC_CREATE | INVERT_BOOLEAN);
 
         title.bind_property ("label", title_reveal, "reveal-child", SYNC_CREATE, (binding, src, ref target) => {
             var label = (string?) src;

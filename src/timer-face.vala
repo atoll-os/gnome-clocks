@@ -22,6 +22,11 @@ namespace Timer {
 
 [GtkTemplate (ui = "/org/gnome/clocks/ui/timer-face.ui")]
 public class Face : Adw.Bin, Clocks.Clock {
+    // What "Keep Going" adds to a timer that ran out
+    public const int MORE_SECONDS = 60;
+    // The sound goes on until it is stopped, but not forever
+    private const uint RING_SECONDS = 5 * 60;
+
     private Setup timer_setup;
     [GtkChild]
     private unowned Gtk.ListBox timers_list;
@@ -39,10 +44,11 @@ public class Face : Adw.Bin, Clocks.Clock {
     public string? new_label { get; default = _("New Timer"); }
 
     private ContentStore timers;
+    private DeletedItems deleted_timers;
     private Gtk.SortListModel sorted_timers;
     private GLib.Settings settings;
     private Utils.Bell bell;
-    private GLib.Notification notification;
+    private uint ring_timeout_id = 0;
     private Alarm.Wakeup wakeup;
 
     construct {
@@ -50,6 +56,9 @@ public class Face : Adw.Bin, Clocks.Clock {
 
         settings = new GLib.Settings ("org.gnome.clocks");
         timers = new ContentStore ();
+        deleted_timers = new DeletedItems (timers, (n) => {
+            return ngettext ("Timer deleted", "%u timers deleted", n).printf (n);
+        });
 
         sorted_timers = new Gtk.SortListModel (
             timers,
@@ -76,9 +85,21 @@ public class Face : Adw.Bin, Clocks.Clock {
         });
 
         bell = new Utils.Bell (GLib.File.new_for_uri ("resource:///org/gnome/clocks/sounds/complete.oga"));
-        notification = new GLib.Notification (_("Time is up!"));
-        notification.set_body (_("Timer countdown finished"));
-        notification.set_priority (HIGH);
+
+        var app = (!) GLib.Application.get_default ();
+        ((GLib.SimpleAction) app.lookup_action ("stop-timer")).activate.connect ((action, param) => {
+            var timer = find_timer ((string) param);
+            if (timer != null) {
+                ((Item) timer).ringing = false;
+                withdraw_notification ((Item) timer);
+            }
+        });
+        ((GLib.SimpleAction) app.lookup_action ("extend-timer")).activate.connect ((action, param) => {
+            var timer = find_timer ((string) param);
+            if (timer != null && ((Item) timer).ringing) {
+                ((Item) timer).extend (MORE_SECONDS);
+            }
+        });
 
         wakeup = Alarm.Wakeup.get_default ();
         // The monotonic clock does not advance during suspend, so a
@@ -93,11 +114,6 @@ public class Face : Adw.Bin, Clocks.Clock {
                 }
             });
         });
-        // The one-shot bell is all there is to a ringing timer: when it
-        // goes quiet the system may sleep again.
-        bell.ended.connect (() => {
-            wakeup.timer_ringing = false;
-        });
 
         timer_bin.child = timer_setup;
         stack.set_visible_child_name ("empty");
@@ -107,18 +123,10 @@ public class Face : Adw.Bin, Clocks.Clock {
             start_button.set_sensitive (duration != 0);
         });
         timer_setup.start_timer.connect (() => {
-            var timer = this.timer_setup.get_timer ();
-            this.timers.add (timer);
-            connect_item (timer);
-
-            timer.state = Item.State.RUNNING;
+            start (this.timer_setup.get_timer ());
         });
         start_button.clicked.connect (() => {
-            var timer = this.timer_setup.get_timer ();
-            this.timers.add (timer);
-            connect_item (timer);
-
-            timer.state = Item.State.RUNNING;
+            start (this.timer_setup.get_timer ());
         });
         load ();
         update_wakeup ();
@@ -134,28 +142,44 @@ public class Face : Adw.Bin, Clocks.Clock {
         return total_items;
     }
 
+    private Item? find_timer (string id) {
+        return (Item?) timers.find ((timer) => ((Item) timer).id == id);
+    }
+
     private void remove_timer (Item item) {
-        timers.remove (item);
+        item.ringing = false;
+        withdraw_notification (item);
+        ((Clocks.Window) get_root ()).add_toast (deleted_timers.delete (item));
     }
 
     public void activate_new () {
         var dialog = new SetupDialog ();
         dialog.done.connect ((dialog) => {
-            var timer = ((SetupDialog) dialog).timer_setup.get_timer ();
-            this.timers.add (timer);
-            connect_item (timer);
-            timer.state = Item.State.RUNNING;
+            start (((SetupDialog) dialog).timer_setup.get_timer ());
             dialog.close ();
         });
         dialog.present (this);
     }
 
+    internal void start (Item timer) {
+        timers.add (timer);
+        connect_item (timer);
+        timer.state = Item.State.RUNNING;
+    }
+
     private void connect_item (Item item) {
         item.notify["name"].connect (() => save ());
-        item.ring.connect (() => ring ());
+        item.ring.connect (() => {
+            item.ringing = true;
+            ring (item);
+        });
+        item.notify["ringing"].connect (update_ringing);
         item.notify["state"].connect (() => {
             this.is_running = this.get_total_active_timers () != 0;
             update_wakeup ();
+            if (item.state == Item.State.RUNNING) {
+                withdraw_notification (item);
+            }
         });
         item.notify["hours"].connect (() => {
             sorted_timers.sorter.changed (DIFFERENT);
@@ -200,17 +224,54 @@ public class Face : Adw.Bin, Clocks.Clock {
         wakeup.set_timers (times);
     }
 
-    public virtual signal void ring () {
-        var window = (Clocks.Window) get_root ();
-        // Don't send a notification if the window is focused.
-        if (!window.is_active) {
-            var app = (Clocks.Application) GLib.Application.get_default ();
-            app.send_notification ("timer-is-up", notification);
+    public virtual signal void ring (Item item) {
+        var notification = new GLib.Notification (_("Time is up!"));
+        notification.set_body (item.name != null && item.name != "" ? item.name
+                                                                    : _("Timer countdown finished"));
+        notification.set_priority (HIGH);
+        notification.add_button (_("Stop"), "app.stop-timer::".concat (item.id));
+        ((Clocks.Application) GLib.Application.get_default ()).send_notification (
+            get_notification_id (item), notification);
+    }
+
+    private static string get_notification_id (Item item) {
+        return "timer-is-up-" + item.id;
+    }
+
+    private void withdraw_notification (Item item) {
+        GLib.Application.get_default ().withdraw_notification (get_notification_id (item));
+    }
+
+    // One sound for all the timers that ran out, from the first one until the
+    // last one is stopped. It holds the system awake that long.
+    private void update_ringing () {
+        var ringing = false;
+        timers.foreach ((timer) => {
+            ringing = ringing || ((Item) timer).ringing;
+        });
+
+        if (ringing == wakeup.timer_ringing) {
+            return;
         }
-        // The bell is all there is to the ringing: hold the system awake
-        // from here until the sound ends.
-        wakeup.timer_ringing = true;
-        bell.ring_once ();
+
+        wakeup.timer_ringing = ringing;
+        if (ringing) {
+            bell.ring ();
+            ring_timeout_id = Timeout.add_seconds (RING_SECONDS, () => {
+                ring_timeout_id = 0;
+                // The notifications stay and tell of the timers
+                timers.foreach ((timer) => {
+                    ((Item) timer).ringing = false;
+                });
+                return Source.REMOVE;
+            });
+        } else {
+            bell.stop ();
+            if (ring_timeout_id != 0) {
+                Source.remove (ring_timeout_id);
+                ring_timeout_id = 0;
+            }
+        }
     }
 
     public override bool grab_focus () {

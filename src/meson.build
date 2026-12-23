@@ -25,16 +25,16 @@ clocks_vala_sources = files(
   'alarm-day-picker-row.vala',
   'alarm-face.vala',
   'alarm-item.vala',
-  'alarm-ringing-panel.vala',
   'alarm-row.vala',
   'alarm-setup-dialog.vala',
   'alarm-sound-model.vala',
   'alarm-wakeup.vala',
   'application.vala',
   'clock.vala',
+  'deleted-items.vala',
   'geocoding.vala',
   'header-bar.vala',
-  'main.vala',
+  'ringing-window.vala',
   'search-provider.vala',
   'sound.vala',
   'sound-chooser.vala',
@@ -42,6 +42,7 @@ clocks_vala_sources = files(
   'stopwatch-face.vala',
   'stopwatch-lap.vala',
   'stopwatch-laps-row.vala',
+  'time-chooser.vala',
   'timer-face.vala',
   'timer-item.vala',
   'timer-row.vala',
@@ -59,7 +60,15 @@ clocks_vala_sources = files(
   'world-standalone.vala',
 )
 
+clocks_test_sources = [
+  vapi_sources,
+  clocks_vala_sources,
+  clocks_c_sources,
+  resources,
+]
+
 clocks_sources = [
+  files('main.vala'),
   vapi_sources,
   clocks_vala_sources,
   clocks_c_sources,
@@ -77,7 +86,14 @@ clocks_vala_c_args = [
   '-w', # Disable useless C warnings so we can read the Vala ones.
 ]
 
+# the ringing window has an app ID of its own under Wayland
+gtk_wayland = dependency('gtk4-wayland', required: false)
+if gtk_wayland.found()
+  clocks_vala_args += ['-D', 'HAVE_WAYLAND']
+endif
+
 clocks_dependencies = [
+  gtk_wayland,
   glib,
   gio,
   gobject,

@@ -21,6 +21,8 @@
 
 public enum Clocks.ButtonMode {
     NEW,
+    // Like NEW, for a page that has a large button for it as well
+    EMPTY,
     NONE
 }
 
@@ -32,15 +34,20 @@ public class Clocks.HeaderBar : Adw.Bin {
         }
 
         set {
-            switch (value) {
-                case NEW:
-                    start_button_stack.visible_child_name = "new";
-                    break;
-                case NONE:
-                    start_button_stack.visible_child_name = "empty";
-                    break;
-            }
             _button_mode = value;
+            update_new_button ();
+        }
+    }
+
+    // Whether the button for a new item is at the bottom of the window instead
+    public bool narrow {
+        get {
+            return _narrow;
+        }
+
+        set {
+            _narrow = value;
+            update_new_button ();
         }
     }
 
@@ -59,10 +66,14 @@ public class Clocks.HeaderBar : Adw.Bin {
     public string? new_label { get; set; }
 
     private ButtonMode _button_mode;
+    private bool _narrow = false;
 
     [GtkChild]
     private unowned Adw.ViewStack start_button_stack;
     [GtkChild]
     private unowned Adw.HeaderBar header_bar;
 
+    private void update_new_button () {
+        start_button_stack.visible_child_name = narrow || button_mode == NONE ? "empty" : "new";
+    }
 }

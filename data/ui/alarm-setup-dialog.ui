@@ -4,7 +4,18 @@
     <property name="content-width">520</property>
     <property name="content-height">580</property>
     <property name="title" translatable="yes">New Alarm</property>
-    <property name="focus-widget">h_spinbutton</property>
+    <property name="width-request">320</property>
+    <property name="height-request">294</property>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>max-width: 450sp</condition>
+        <setter object="cancel_button" property="visible">False</setter>
+        <setter object="ok_button" property="visible">False</setter>
+        <setter object="close_button" property="visible">True</setter>
+        <setter object="bottom_bar" property="visible">True</setter>
+        <setter object="repeats" property="narrow">True</setter>
+      </object>
+    </child>
     <property name="child">
       <object class="AdwNavigationView">
         <child>
@@ -18,9 +29,17 @@
                     <property name="show-start-title-buttons">False</property>
                     <property name="show-end-title-buttons">False</property>
                     <child>
-                      <object class="GtkButton">
+                      <object class="GtkButton" id="cancel_button">
                         <property name="label" translatable="yes">_Cancel</property>
                         <property name="use-underline">True</property>
+                        <signal name="clicked" handler="cancel" swapped="no"/>
+                      </object>
+                    </child>
+                    <child type="end">
+                      <object class="GtkButton" id="close_button">
+                        <property name="visible">False</property>
+                        <property name="icon-name">window-close-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Close</property>
                         <signal name="clicked" handler="cancel" swapped="no"/>
                       </object>
                     </child>
@@ -36,6 +55,28 @@
                     </child>
                   </object>
                 </child>
+                <!-- On a phone the words need the width of the header bar, and
+                     the thumb is down here -->
+                <child type="bottom">
+                  <object class="GtkBox" id="bottom_bar">
+                    <property name="visible">False</property>
+                    <child>
+                      <object class="GtkButton" id="bottom_button">
+                        <property name="label" translatable="yes">Add</property>
+                        <property name="sensitive" bind-source="ok_button" bind-property="sensitive" bind-flags="sync-create"/>
+                        <property name="hexpand">True</property>
+                        <signal name="clicked" handler="add" swapped="no"/>
+                        <style>
+                          <class name="pill"/>
+                          <class name="suggested-action"/>
+                        </style>
+                      </object>
+                    </child>
+                    <style>
+                      <class name="bottom-actions"/>
+                    </style>
+                  </object>
+                </child>
                 <property name="content">
                   <object class="GtkBox">
                     <property name="orientation">vertical</property>
@@ -49,63 +90,21 @@
                         <child>
                           <object class="AdwPreferencesGroup">
                             <child>
-                              <object class="GtkBox" id="time_box">
-                                <property name="halign">center</property>
-                                <property name="margin-bottom">12</property>
-                                <property name="spacing">6</property>
-                                <style>
-                                  <class name="clocks-alarm-setup-time"/>
-                                </style>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">12</property>
                                 <child>
-                                  <object class="GtkSpinButton" id="h_spinbutton">
-                                    <property name="text">0</property>
-                                    <property name="xalign">0.5</property>
-                                    <property name="orientation">vertical</property>
-                                    <property name="numeric">True</property>
-                                    <property name="tooltip-text" translatable="yes">Hours</property>
+                                  <object class="ClocksTimeChooser" id="time_chooser"/>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="ring_time_label">
+                                    <property name="accessible-role">status</property>
+                                    <property name="justify">center</property>
                                     <property name="wrap">True</property>
-                                    <property name="width-request">60</property>
-                                    <signal name="value-changed" handler="spinbuttons_changed" object="ClocksAlarmSetupDialog" swapped="no"/>
-                                    <signal name="output" handler="show_leading_zeros"/>
-                                    <property name="adjustment">
-                                      <object class="GtkAdjustment">
-                                        <property name="upper">23</property>
-                                        <property name="step-increment">1</property>
-                                        <property name="page-increment">10</property>
-                                      </object>
-                                    </property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkLabel" id="label2">
-                                    <property name="label">∶</property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkSpinButton" id="m_spinbutton">
-                                    <property name="text">0</property>
-                                    <property name="xalign">0.5</property>
-                                    <property name="orientation">vertical</property>
-                                    <property name="numeric">True</property>
-                                    <property name="tooltip-text" translatable="yes">Minutes</property>
-                                    <property name="wrap">True</property>
-                                    <property name="width-request">60</property>
-                                    <signal name="output" handler="show_leading_zeros"/>
-                                    <signal name="value-changed" handler="spinbuttons_changed"/>
-                                    <property name="adjustment">
-                                      <object class="GtkAdjustment">
-                                        <property name="upper">59</property>
-                                        <property name="step-increment">1</property>
-                                        <property name="page-increment">10</property>
-                                      </object>
-                                    </property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="AdwBin" id="am_pm_bin">
-                                    <property name="visible">False</property>
-                                    <property name="margin-start">6</property>
-                                    <property name="margin-end">6</property>
+                                    <style>
+                                      <class name="dimmed"/>
+                                      <class name="numeric"/>
+                                    </style>
                                   </object>
                                 </child>
                               </object>

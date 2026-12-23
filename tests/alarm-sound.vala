@@ -11,6 +11,7 @@ namespace Clocks {
     public interface ContentItem : GLib.Object {
         public abstract string? name { get; set; }
         public abstract void serialize (GLib.VariantBuilder builder);
+        public virtual bool is_same (ContentItem other) { return this == other; }
     }
 
     // From src/application.vala
@@ -153,6 +154,16 @@ void test_edited_while_ringing () {
     assert_null (Clocks.Utils.Bell.playing);
 }
 
+// "Snooze" of a notification that outlived the ringing
+void test_late_snooze () {
+    var alarm = new_alarm (CHOSEN);
+    let_ring (alarm);
+    alarm.stop ();
+    alarm.snooze ();
+    assert_true (alarm.state == Clocks.Alarm.Item.State.READY);
+    assert_false (alarm.active);
+}
+
 int main (string[] args) {
     Test.init (ref args);
     var app = new Clocks.Application ();
@@ -163,5 +174,6 @@ int main (string[] args) {
     Test.add_func ("/alarm-sound/new", test_new);
     Test.add_func ("/alarm-sound/edited", test_edited);
     Test.add_func ("/alarm-sound/edited-while-ringing", test_edited_while_ringing);
+    Test.add_func ("/alarm-sound/late-snooze", test_late_snooze);
     return Test.run ();
 }

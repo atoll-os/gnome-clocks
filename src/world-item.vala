@@ -410,6 +410,10 @@ public class Item : Object, ContentItem {
         notify_property ("sun-state");
     }
 
+    public bool is_same (ContentItem other) {
+        return other is Item && ((Item) other).location.equal (location);
+    }
+
     public void serialize (GLib.VariantBuilder builder) {
         if (!automatic) {
             builder.open (new GLib.VariantType ("a{sv}"));

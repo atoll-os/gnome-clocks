@@ -27,6 +27,8 @@ public class Application : Adw.Application {
     const GLib.ActionEntry[] ACTION_ENTRIES = {
         { "stop-alarm", null, "s" },
         { "snooze-alarm", null, "s" },
+        { "stop-timer", null, "s" },
+        { "extend-timer", null, "s" },
         { "quit", on_quit_activate },
         { "add-location", on_add_location_activate, "v" }
     };
@@ -97,7 +99,11 @@ public class Application : Adw.Application {
         base.activate ();
 
         var win = ensure_window ();
-        win.present ();
+        if (win.ringing_window != null) {
+            ((RingingWindow) win.ringing_window).present ();
+        } else {
+            win.present ();
+        }
     }
 
     protected override void startup () {
@@ -178,15 +184,28 @@ public class Application : Adw.Application {
     private void start_for_alarms () {
         if (Alarm.Wakeup.get_default ().available && window == null) {
             ensure_window ();
-            on_wakeup_changed ();
+            drop_hidden_window ();
         }
     }
 
-    // Nothing waits for an alarm any more: a window kept hidden for it goes.
     private void on_wakeup_changed () {
-        if (!Alarm.Wakeup.get_default ().keeps_running && window != null && !((Window) window).visible) {
-            ((Window) window).destroy ();
+        // The change comes from an alarm in that window: let it finish first
+        Idle.add (() => {
+            drop_hidden_window ();
+            return Source.REMOVE;
+        });
+    }
+
+    // Nothing waits or rings any more: a window kept hidden for it goes.
+    public void drop_hidden_window () {
+        if (window == null || Alarm.Wakeup.get_default ().keeps_running) {
+            return;
+        }
+
+        var win = (Window) window;
+        if (!win.visible && win.ringing_window == null) {
             window = null;
+            win.destroy ();
         }
     }
 

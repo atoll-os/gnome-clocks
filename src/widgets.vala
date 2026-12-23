@@ -21,6 +21,11 @@ namespace Clocks {
 public interface ContentItem : GLib.Object {
     public abstract string? name { get; set; }
     public abstract void serialize (GLib.VariantBuilder builder);
+
+    // Whether @other stands for the same thing, as after reading it again
+    public virtual bool is_same (ContentItem other) {
+        return this == other;
+    }
 }
 
 public class ContentStore : GLib.Object, GLib.ListModel {
@@ -122,7 +127,7 @@ public class AmPmToggleButton : Gtk.Button {
     private Gtk.Label am_label;
     private Gtk.Label pm_label;
 
-    public AmPmToggleButton () {
+    construct {
         stack = new Gtk.Stack ();
 
         add_css_class ("clocks-ampm-toggle-button");

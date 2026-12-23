@@ -42,6 +42,36 @@ alarm_sound = executable(
 
 test('alarm-sound', alarm_sound)
 
+test(
+  'undo-delete',
+  executable(
+    'undo-delete',
+    files('undo-delete.vala'),
+    fs.copyfile('../src/deleted-items.vala'),
+    fs.copyfile('../src/widgets.vala'),
+    vala_args: ['--target-glib', '2.72'],
+    c_args: ['-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()), '-w'],
+    dependencies: [glib, gio, gobject, gtk, libadwaita],
+  ),
+)
+
+test_schemas = custom_target(
+  'test-schemas',
+  output: 'gschemas.compiled',
+  command: ['glib-compile-schemas', '--targetdir', '@OUTDIR@', meson.project_build_root() / 'data'],
+  build_by_default: true,
+)
+
+# the whole program without its main (), for what needs its windows
+app_test = executable(
+  'app-test',
+  files('app-test.vala'), clocks_test_sources,
+  include_directories: config_h_dir,
+  vala_args: clocks_vala_args,
+  c_args: clocks_c_args + clocks_vala_c_args,
+  dependencies: clocks_dependencies,
+)
+
 python = find_program('python3', required: false)
 if python.found()
   test(
@@ -53,6 +83,29 @@ if python.found()
 endif
 
 dbus_run_session = find_program('dbus-run-session', required: false)
+xvfb_run = find_program('xvfb-run', required: false)
+if xvfb_run.found() and dbus_run_session.found()
+  # servers of their own, xvfb-run may choose one number twice at the same time
+  foreach part, server : {'app': '100', 'dialogs': '200', 'layout': '300'}
+    test(
+      part,
+      dbus_run_session,
+      args: ['--', xvfb_run, '-a', '-n', server, '-s', '-screen 0 1280x1024x24', app_test, '-p', '/' + part],
+      env: {
+        'GSETTINGS_BACKEND': 'memory',
+        'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),
+        'GDK_BACKEND': 'x11',
+        'GSK_RENDERER': 'cairo',
+        'GTK_A11Y': 'none',
+        'LC_ALL': 'C.UTF-8',
+        'ADW_DISABLE_PORTAL': '1',
+      },
+      depends: test_schemas,
+      timeout: 60,
+    )
+  endforeach
+endif
+
 if python.found() and dbus_run_session.found()
   test(
     'alarm-wakeup',

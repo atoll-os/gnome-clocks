@@ -60,6 +60,9 @@ public class Item : Object, ContentItem {
     // running timers freeze and ring only long after the system woke up.
     public int64 end { get; private set; default = 0; }
 
+    // Ran out, and nobody has stopped the sound yet
+    public bool ringing { get; set; default = false; }
+
     // Seconds left, captured when the timer is paused.
     private double remaining;
 
@@ -176,11 +179,22 @@ public class Item : Object, ContentItem {
             }
             break;
         case State.RUNNING:
+            ringing = false;
             end = now_us () + (int64) (remaining * GLib.TimeSpan.SECOND);
             timeout_id = GLib.Timeout.add (100, tick_cb);
             update_countdown ();
             break;
         }
+    }
+
+    // Run once more for @seconds after it ran out. The duration stays.
+    public void extend (int seconds) {
+        if (_state != State.STOPPED) {
+            return;
+        }
+
+        remaining = seconds;
+        state = State.RUNNING;
     }
 
     // Re-read the wall clock and emit the countdown signal if the
@@ -234,6 +248,13 @@ public class Item : Object, ContentItem {
         stored_minute = m;
         stored_second = s;
         countdown_updated (h, m, s);
+    }
+
+    // "3 minutes": how long the timer runs, in words
+    public string duration_label {
+        owned get {
+            return Utils.format_time_span (get_total_seconds () * GLib.TimeSpan.SECOND, false);
+        }
     }
 
     public int get_stored_hour () {

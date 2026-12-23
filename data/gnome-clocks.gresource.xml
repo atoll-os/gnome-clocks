@@ -5,14 +5,15 @@
     <file preprocess="xml-stripblanks" alias="shortcuts-dialog.ui">ui/shortcuts-dialog.ui</file>
     <file preprocess="xml-stripblanks">ui/alarm-day-picker-row.ui</file>
     <file preprocess="xml-stripblanks">ui/alarm-face.ui</file>
-    <file preprocess="xml-stripblanks">ui/alarm-ringing-panel.ui</file>
     <file preprocess="xml-stripblanks">ui/alarm-row.ui</file>
     <file preprocess="xml-stripblanks">ui/alarm-setup-dialog.ui</file>
     <file preprocess="xml-stripblanks">ui/header-bar.ui</file>
+    <file preprocess="xml-stripblanks">ui/ringing-window.ui</file>
     <file preprocess="xml-stripblanks">ui/sound-chooser.ui</file>
     <file preprocess="xml-stripblanks">ui/sound-chooser-row.ui</file>
     <file preprocess="xml-stripblanks">ui/stopwatch-face.ui</file>
     <file preprocess="xml-stripblanks">ui/stopwatch-laps-row.ui</file>
+    <file preprocess="xml-stripblanks">ui/time-chooser.ui</file>
     <file preprocess="xml-stripblanks">ui/timer-face.ui</file>
     <file preprocess="xml-stripblanks">ui/timer-row.ui</file>
     <file preprocess="xml-stripblanks">ui/timer-setup-dialog.ui</file>

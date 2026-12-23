@@ -27,6 +27,9 @@
           <object class="GtkBox" id="box">
             <property name="valign">center</property>
             <property name="spacing">6</property>
+            <style>
+              <class name="day-picker"/>
+            </style>
           </object>
         </child>
       </object>

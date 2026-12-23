@@ -908,6 +908,57 @@ msgstr "Gestern"
 msgid "Current location"
 msgstr "Aktueller Ort"
 
+#. Translators: %s is the time left, such as "7 hours and 20 minutes"
+#: src/alarm-setup-dialog.vala
+#, c-format
+msgid "Rings in %s"
+msgstr "Klingelt in %s"
+
+#: src/alarm-face.vala
+#, c-format
+msgid "Alarm deleted"
+msgid_plural "%u alarms deleted"
+msgstr[0] "Wecker gelöscht"
+msgstr[1] "%u Wecker gelöscht"
+
+#: src/timer-face.vala
+#, c-format
+msgid "Timer deleted"
+msgid_plural "%u timers deleted"
+msgstr[0] "Timer gelöscht"
+msgstr[1] "%u Timer gelöscht"
+
+#: src/world-face.vala
+#, c-format
+msgid "Location deleted"
+msgid_plural "%u locations deleted"
+msgstr[0] "Ort gelöscht"
+msgstr[1] "%u Orte gelöscht"
+
+#: data/ui/alarm-setup-dialog.ui data/ui/world-location-dialog.ui
+msgid "Close"
+msgstr "Schließen"
+
+#: data/ui/alarm-setup-dialog.ui data/ui/world-location-dialog.ui
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: src/alarm-setup-dialog.vala
+msgid "Done"
+msgstr "Fertig"
+
+#: src/deleted-items.vala
+msgid "_Undo"
+msgstr "_Rückgängig"
+
+#: src/ringing-window.vala
+msgid "Timer"
+msgstr "Timer"
+
+#: src/ringing-window.vala
+msgid "Keep Going"
+msgstr "Weiterlaufen"
+
 #~ msgid "Add a New World Clock"
 #~ msgstr "Eine neue Weltuhr hinzufügen"
 
@@ -946,12 +997,6 @@ msgstr "Aktueller Ort"
 
 #~ msgid "Cancel"
 #~ msgstr "Abbrechen"
-
-#~ msgid "Done"
-#~ msgstr "Fertig"
-
-#~ msgid "Add"
-#~ msgstr "Hinzufügen"
 
 #~ msgid "Active"
 #~ msgstr "Aktiv"

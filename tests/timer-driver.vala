@@ -8,6 +8,7 @@
  * Reads commands from stdin, one per line:
  *   new <hours> <minutes> <seconds>   create an item on the fake clock
  *   start | pause | resume | reset
+ *   extend <seconds>                  run once more after it ran out
  *   tick                              what the face does on the resumed signal
  *   advance <seconds>                 move the fake wall clock, not the monotonic one
  *   remaining                         appends "remaining <s>" to the log
@@ -34,6 +35,10 @@ namespace Utils {
         t = t % 60;
         s = (int) t;
         remainder = t - s;
+    }
+
+    public string format_time_span (GLib.TimeSpan time_span, bool abbreviated) {
+        return "";
     }
 }
 
@@ -90,6 +95,9 @@ int main (string[] args) {
                 break;
             case "reset":
                 item.state = Clocks.Timer.Item.State.STOPPED;
+                break;
+            case "extend":
+                item.extend (int.parse (words[1]));
                 break;
             case "tick":
                 item.tick ();

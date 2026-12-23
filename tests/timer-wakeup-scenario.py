@@ -15,7 +15,7 @@
 # <wakeup>   the fixed tree is expected to tell the wake-up service:
 #            Set("timer-…" , ~a minute ahead) when the button starts the
 #            timer, Set(…, 0) when its ring starts, and a logind sleep
-#            inhibitor held while the (one-shot, ~1s) bell rings.
+#            inhibitor held until "Stop" is clicked in the ringing window.
 # <baseline> the unfixed behaviour instead: no Set and no inhibitor at
 #            all during the timer's whole life.
 # The exit status says whether the run showed what its last argument
@@ -217,12 +217,12 @@ def expect(what, ok):
 
 # --- find the quick-start button over AT-SPI and click it -------------
 
-def walk(node, depth):
+def walk(node, name, depth):
     if depth > 30:
         return None
     try:
         if (node.get_role() == Atspi.Role.PUSH_BUTTON
-                and node.get_name() == "One minute"):
+                and node.get_name() == name):
             return node
         count = node.get_child_count()
     except Exception:
@@ -230,19 +230,19 @@ def walk(node, depth):
     for i in range(count):
         child = node.get_child_at_index(i)
         if child is not None:
-            found = walk(child, depth + 1)
+            found = walk(child, name, depth + 1)
             if found is not None:
                 return found
     return None
 
 
-def find_quick_button():
+def find_button(name):
     try:
         desktop = Atspi.get_desktop(0)
         for i in range(desktop.get_child_count()):
             app_acc = desktop.get_child_at_index(i)
             if app_acc is not None:
-                found = walk(app_acc, 0)
+                found = walk(app_acc, name, 0)
                 if found is not None:
                     return found
     except Exception:
@@ -254,7 +254,7 @@ button = None
 for _ in range(60):
     if not alive():
         bail("APP DIED before it showed the Timer panel")
-    button = find_quick_button()
+    button = find_button("One minute")
     if button is not None:
         break
     pump(timeout=0.5)
@@ -269,16 +269,27 @@ note('clicked "One minute" at %d — a timer runs until %d'
 
 timer_sets = lambda: [s for s in sets if s[0].startswith("timer-")]
 
-# --- the timer's whole life, one minute plus its ~1s bell -------------
+# --- the timer's whole life, one minute and until it is stopped -------
 
 if want == "wakeup":
     if not pump(lambda: len(timer_sets()) == 1, 15):
         bail("the running timer was never told to the wake-up service")
     note("the running timer got its wake time")
 
-# let the minute pass (the ring's Set(0), inhibitor and the bell's end
-# all arrive through the same pumped context), then read the evidence
-pump(timeout=75)
+# let the minute pass (the ring's Set(0) and the inhibitor arrive through
+# the same pumped context), then read the evidence
+if want == "wakeup":
+    pump(lambda: inhibits, 75)
+    # longer than the sound, which starts again
+    pump(timeout=5)
+    held = bool(inhibits) and not released(0)
+    stop = find_button("Stop")
+    if stop is not None:
+        note("click Stop")
+        stop.get_action().do_action(0)
+    pump(lambda: inhibits and released(0), 5)
+else:
+    pump(timeout=75)
 if not alive():
     bail("APP DIED during the timer's life")
 
@@ -297,7 +308,10 @@ if want == "wakeup":
            and inhibits[0][3] == "block")
     expect("  under the timer's own reason",
            inhibits and inhibits[0][2] == "A timer is ringing")
-    expect("the inhibitor was released when the bell ended", released(0))
+    expect("it went on ringing", held)
+    expect("a window came up with a button to stop it", stop is not None)
+    expect("the inhibitor was released when it was stopped",
+           bool(inhibits) and released(0))
 else:
     expect("baseline: the wake-up service was never told about the timer",
            not timer_sets())

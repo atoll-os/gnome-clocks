@@ -7,6 +7,8 @@
         <property name="valign">start</property>
         <property name="margin-top">24</property>
         <property name="margin-bottom">24</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
         <property name="orientation">vertical</property>
         <property name="spacing">6</property>
         <child>
@@ -28,7 +30,8 @@
                     <property name="child">
                       <object class="GtkEntry" id="title">
                         <property name="halign">center</property>
-                        <property name="width-chars">26</property>
+                        <property name="width-chars">12</property>
+                        <property name="max-width-chars">26</property>
                         <property name="placeholder-text" translatable="yes">Title…</property>
                       </object>
                     </property>
@@ -41,6 +44,9 @@
                       <object class="GtkLabel" id="timer_name">
                         <property name="halign">center</property>
                         <property name="valign">start</property>
+                        <property name="justify">center</property>
+                        <property name="wrap">True</property>
+                        <property name="wrap-mode">word-char</property>
                         <style>
                           <class name="dimmed"/>
                         </style>
