@@ -29,6 +29,7 @@ src/alarm-row.vala
 src/alarm-setup-dialog.vala
 src/alarm-sound-model.vala
 src/application.vala
+src/deleted-items.vala
 src/main.vala
 src/stopwatch-face.vala
 src/stopwatch-laps-row.vala

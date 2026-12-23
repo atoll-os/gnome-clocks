@@ -244,6 +244,11 @@ private class Item : Object, ContentItem {
     }
 
     public void snooze () {
+        // The button of a notification can be pressed after the ringing
+        if (state != State.RINGING) {
+            return;
+        }
+
         ring_time = ring_time.add_minutes (snooze_minutes);
         state = State.SNOOZING;
     }
@@ -448,6 +453,10 @@ private class Item : Object, ContentItem {
         }
 
         return null;
+    }
+
+    public bool is_same (ContentItem other) {
+        return other is Item && ((Item) other).id == id;
     }
 
     public static int compare (Item a, Item b) {

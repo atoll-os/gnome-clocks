@@ -43,9 +43,13 @@ public class Face : Adw.Bin, Clocks.Clock {
     private Adw.Toast? ring_time_toast;
     private Alarm.Item? ring_time_toast_alarm;
     private Wakeup wakeup;
+    private DeletedItems deleted_alarms;
 
     construct {
         alarms = new ContentStore ();
+        deleted_alarms = new DeletedItems (alarms, (n) => {
+            return ngettext ("Alarm deleted", "%u alarms deleted", n).printf (n);
+        });
         settings = new GLib.Settings ("org.gnome.clocks");
 
         sorted_alarms = new Gtk.SortListModel (
@@ -61,7 +65,12 @@ public class Face : Adw.Bin, Clocks.Clock {
             });
 
             if (a != null) {
-                ((Item) a).stop ();
+                // The button of a notification can be pressed after the
+                // ringing. The alarm may be set anew then: leave it.
+                var item = (Item) a;
+                if (item.state == Item.State.RINGING || item.state == Item.State.SNOOZING) {
+                    item.stop ();
+                }
             }
         });
 
@@ -79,19 +88,7 @@ public class Face : Adw.Bin, Clocks.Clock {
         listbox.bind_model (sorted_alarms, (item) => {
             var row = new Row ((Item) item);
 
-            item.notify["ring-time"].connect (() => {
-                show_ring_time_toast ((Item) item);
-                save ();
-            });
-
-            row.remove_alarm.connect (() => {
-                alarms.remove ((Item) item);
-                if (ring_time_toast != null && item == ring_time_toast_alarm) {
-                    ring_time_toast_alarm = null;
-                    ring_time_toast.dismiss ();
-                }
-                save ();
-            });
+            row.remove_alarm.connect (() => delete_alarm ((Item) item));
 
             return row;
         });
@@ -150,8 +147,28 @@ public class Face : Adw.Bin, Clocks.Clock {
         item.notify["time"].connect (() => {
             sorted_alarms.sorter.changed (DIFFERENT);
         });
-        item.notify["ring-time"].connect (update_wakeup);
+        item.notify["ring-time"].connect (() => {
+            update_wakeup ();
+            show_ring_time_toast (item);
+            save ();
+        });
         item.notify["state"].connect (update_wakeup);
+    }
+
+    private void delete_alarm (Item alarm) {
+        var toast = deleted_alarms.delete (alarm);
+
+        // Nobody could stop it any more
+        if (alarm.state == Item.State.RINGING) {
+            alarm.stop ();
+        }
+
+        if (ring_time_toast != null && alarm == ring_time_toast_alarm) {
+            ring_time_toast_alarm = null;
+            ring_time_toast.dismiss ();
+        }
+
+        ((Clocks.Window) get_root ()).add_toast (toast);
     }
 
     private void load () {
@@ -242,7 +259,7 @@ public class Face : Adw.Bin, Clocks.Clock {
     }
 
     private void show_ring_time_toast (Item alarm) {
-        if (alarm.ring_time == null) {
+        if (alarm.ring_time == null || !Utils.list_model_contains (alarms, alarm)) {
             return;
         }
 
@@ -290,8 +307,7 @@ public class Face : Adw.Bin, Clocks.Clock {
                 alarm.active = true;
                 save ();
             } else if (response == DELETE_ALARM) {
-                alarms.remove (alarm);
-                save ();
+                delete_alarm (alarm);
             }
             dialog.close ();
         });

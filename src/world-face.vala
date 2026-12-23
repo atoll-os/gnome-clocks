@@ -29,6 +29,7 @@ public class Face : Adw.Bin, Clocks.Clock {
     public string? new_label { get; default = _("Add Location"); }
 
     private ContentStore locations;
+    private DeletedItems deleted_locations;
     private Gtk.SortListModel sorted_locations;
     private GLib.Settings settings;
     [GtkChild]
@@ -44,6 +45,9 @@ public class Face : Adw.Bin, Clocks.Clock {
         var unixtime = new GLib.DateTime.now_local ().to_unix ();
 
         locations = new ContentStore ();
+        deleted_locations = new DeletedItems (locations, (n) => {
+            return ngettext ("Location deleted", "%u locations deleted", n).printf (n);
+        });
         sorted_locations = new Gtk.SortListModel (
             locations,
             new Gtk.CustomSorter ((item1, item2) => {
@@ -64,7 +68,9 @@ public class Face : Adw.Bin, Clocks.Clock {
         listbox.bind_model (sorted_locations, (item) => {
             var row = new Row ((Item) item);
 
-            row.remove_clock.connect (() => locations.remove ((Item) item));
+            row.remove_clock.connect (() => {
+                ((Clocks.Window) get_root ()).add_toast (deleted_locations.delete ((Item) item));
+            });
 
             return row;
         });

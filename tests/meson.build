@@ -42,6 +42,19 @@ alarm_sound = executable(
 
 test('alarm-sound', alarm_sound)
 
+test(
+  'undo-delete',
+  executable(
+    'undo-delete',
+    files('undo-delete.vala'),
+    fs.copyfile('../src/deleted-items.vala'),
+    fs.copyfile('../src/widgets.vala'),
+    vala_args: ['--target-glib', '2.72'],
+    c_args: ['-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()), '-w'],
+    dependencies: [glib, gio, gobject, gtk, libadwaita],
+  ),
+)
+
 python = find_program('python3', required: false)
 if python.found()
   test(

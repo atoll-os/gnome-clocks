@@ -39,6 +39,7 @@ public class Face : Adw.Bin, Clocks.Clock {
     public string? new_label { get; default = _("New Timer"); }
 
     private ContentStore timers;
+    private DeletedItems deleted_timers;
     private Gtk.SortListModel sorted_timers;
     private GLib.Settings settings;
     private Utils.Bell bell;
@@ -50,6 +51,9 @@ public class Face : Adw.Bin, Clocks.Clock {
 
         settings = new GLib.Settings ("org.gnome.clocks");
         timers = new ContentStore ();
+        deleted_timers = new DeletedItems (timers, (n) => {
+            return ngettext ("Timer deleted", "%u timers deleted", n).printf (n);
+        });
 
         sorted_timers = new Gtk.SortListModel (
             timers,
@@ -135,7 +139,7 @@ public class Face : Adw.Bin, Clocks.Clock {
     }
 
     private void remove_timer (Item item) {
-        timers.remove (item);
+        ((Clocks.Window) get_root ()).add_toast (deleted_timers.delete (item));
     }
 
     public void activate_new () {
