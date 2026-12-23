@@ -1,6 +1,6 @@
 # Tests
 
-`alarm-wakeup`, `timer-wakeup` and `timer-item` run under `meson test`.
+`alarm-wakeup`, `alarm-sound`, `timer-wakeup` and `timer-item` run under `meson test`.
 `alarm-reload-scenario.py` and `timer-wakeup-scenario.py` are
 run by hand instead: they start their own X server and the real app,
 and wait minutes for something to ring.

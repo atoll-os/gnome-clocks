@@ -65,7 +65,7 @@ private class Item : Object, ContentItem {
 
         set {
             _name = (string) value;
-            setup_bell ();
+            setup_notification ();
         }
     }
 
@@ -194,8 +194,7 @@ private class Item : Object, ContentItem {
         Object (id: id);
     }
 
-    private void setup_bell () {
-        bell = new Utils.Bell (sound_file);
+    private void setup_notification () {
         notification = new GLib.Notification (_("Alarm"));
         notification.set_body (name);
         notification.set_priority (HIGH);
@@ -239,6 +238,8 @@ private class Item : Object, ContentItem {
     private void ring () {
         var app = (Clocks.Application) GLib.Application.get_default ();
         app.send_notification ("alarm-clock-elapsed", notification);
+        // Only now is it certain which sound is wanted
+        bell = new Utils.Bell (sound_file);
         bell.ring ();
     }
 
@@ -266,16 +267,16 @@ private class Item : Object, ContentItem {
     // the settings again (same id). What is not stored keeps its value:
     // the state, which says whether the alarm rings or snoozes right
     // now. Only an alarm that was switched off from the outside stops.
-    // An alarm edited while it rings goes quiet: setting the name
-    // rebuilds the bell, which ends the sound. The ringing panel and
-    // its buttons answer through the store and keep working.
+    // An alarm edited while it rings goes on ringing, with the sound it
+    // started with. The ringing panel and its buttons answer through the
+    // store and keep working.
     public void update_from (Item other) {
         sound_file = other.sound_file;
         snooze_minutes = other.snooze_minutes;
         ring_minutes = other.ring_minutes;
         time = other.time;
         days = other.days;
-        // Setting the name rebuilds the bell and the notification.
+        // Setting the name rebuilds the notification.
         name = other.name;
 
         // Only write the ring time when it differs: writing the same
