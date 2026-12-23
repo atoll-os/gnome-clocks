@@ -28,6 +28,20 @@ timer_driver = executable(
   dependencies: [glib, gio, gobject, gio_unix, m_lib],
 )
 
+# and for the alarm: everything alarm-item.vala needs from files with GTK in
+# them is mirrored in the test
+alarm_vala = fs.copyfile('../src/alarm-item.vala')
+
+alarm_sound = executable(
+  'alarm-sound',
+  files('alarm-sound.vala'), alarm_vala,
+  vala_args: ['--target-glib', '2.72'],
+  c_args: ['-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()), '-w'],
+  dependencies: [glib, gio, gobject],
+)
+
+test('alarm-sound', alarm_sound)
+
 python = find_program('python3', required: false)
 if python.found()
   test(
