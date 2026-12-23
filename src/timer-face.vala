@@ -68,6 +68,16 @@ public class Face : Adw.Bin, Clocks.Clock {
         timers_list.bind_model (sorted_timers, (timer) => {
             var row = new Row ((Item) timer);
             row.deleted.connect (() => remove_timer ((Item) timer));
+
+#if HAVE_PRIEL
+            // A running timer is paused first, like with the button. The
+            // buttons are all in the row, so it has no menu.
+            var touch = new RowTouch (row, "win.delete-timer", ((Item) timer).id);
+            ((Item) timer).bind_property ("state", touch, "can-delete", SYNC_CREATE, (binding, src, ref target) => {
+                target.set_boolean ((Item.State) src.get_enum () != Item.State.RUNNING);
+                return true;
+            });
+#endif
             return row;
         });
 
@@ -144,6 +154,13 @@ public class Face : Adw.Bin, Clocks.Clock {
 
     private Item? find_timer (string id) {
         return (Item?) timers.find ((timer) => ((Item) timer).id == id);
+    }
+
+    internal void delete_by_id (string id) {
+        var timer = find_timer (id);
+        if (timer != null && ((Item) timer).state != Item.State.RUNNING) {
+            remove_timer ((Item) timer);
+        }
     }
 
     private void remove_timer (Item item) {

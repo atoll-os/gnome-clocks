@@ -939,6 +939,10 @@ msgstr[1] "%u Orte gelöscht"
 msgid "Close"
 msgstr "Schließen"
 
+#: src/world-face.vala
+msgid "Open"
+msgstr "Öffnen"
+
 #: src/deleted-items.vala
 msgid "_Undo"
 msgstr "_Rückgängig"

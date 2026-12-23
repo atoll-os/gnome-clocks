@@ -35,3 +35,19 @@ The time is chosen in one widget, `ClocksTimeChooser` (`src/time-chooser.vala`).
 The window has the Wayland app ID `org.gnome.clocks.Ringing`, so that a lock screen can show this window
 and nothing else of Clocks. The shell has to know it; until then the notification with its buttons is
 what shows on the lock screen.
+
+## With Priel
+
+| Gesture | Does | Second way |
+| --- | --- | --- |
+| Swipe a row towards the start | deletes it, with Undo | alarm: its dialog; location and timer: the button in the row |
+| Long press, right click or Menu key | alarm: edit, delete; location: open, delete | tapping the row, and as above |
+
+A running timer cannot be swiped away, as it has no delete button either: pause it first.
+
+**Left out: swiping between the tabs.** `PrielViewPager` fits, the four pages are fixed. But the same movement
+would then delete an alarm when it starts on a row and turn the page when it starts beside one. Whoever pages
+past the alarms half asleep would delete one, and an alarm that does not ring is the worst thing Clocks can do.
+The tabs are at the bottom, in reach of the thumb.
+
+Each gesture names its item by ID (`src/row-touch.vala`), never by row: the list may change while a row settles.

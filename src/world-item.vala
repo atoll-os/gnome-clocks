@@ -410,6 +410,13 @@ public class Item : Object, ContentItem {
         notify_property ("sun-state");
     }
 
+    // Names the location in an action
+    public string id {
+        owned get {
+            return location.serialize ().print (true);
+        }
+    }
+
     public bool is_same (ContentItem other) {
         return other is Item && ((Item) other).location.equal (location);
     }

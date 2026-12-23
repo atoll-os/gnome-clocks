@@ -16,3 +16,9 @@ option(
   value: false,
   description: 'Start Clocks at login without a window, so alarms ring after the system woke up (needs vibeos.Wakeup, else it exits again).'
 )
+option(
+  'priel',
+  type: 'feature',
+  value: 'auto',
+  description: 'Swipes and context menus in the lists, with the Priel widgets',
+)

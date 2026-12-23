@@ -209,3 +209,18 @@
 .narrow .quick-timer {
 	min-height: 38px;
 }
+
+/* An AdwActionRow whose content is inside the bins of its gestures, where
+ * libadwaita's own style does not reach it */
+row swipe-bin box.header {
+	margin-left: 12px;
+	margin-right: 12px;
+	border-spacing: 6px;
+	min-height: 50px;
+}
+
+row swipe-bin box.header > box.title {
+	margin-top: 6px;
+	margin-bottom: 6px;
+	border-spacing: 3px;
+}

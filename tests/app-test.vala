@@ -292,6 +292,82 @@ void wait_for_focus (Gtk.SpinButton spin_button) {
     assert_true (spin_button.get_delegate ().has_focus);
 }
 
+#if HAVE_PRIEL
+Priel.SwipeBin find_swipe (Gtk.Widget list, string name) {
+    for (var row = list.get_first_child (); row != null; row = row.get_next_sibling ()) {
+        if (row is Alarm.Row && ((Alarm.Row) row).alarm.name == name ||
+            row is Clocks.Timer.Row && ((Clocks.Timer.Row) row).item.name == name) {
+            return (Priel.SwipeBin) find<Priel.SwipeBin> (row);
+        }
+    }
+    assert_not_reached ();
+}
+
+string[] alarm_names () {
+    string[] names = {};
+    var alarms = new GLib.Settings ("org.gnome.clocks").get_value ("alarms");
+    for (var i = 0; i < alarms.n_children (); i++) {
+        names += alarms.get_child_value (i).lookup_value ("name", null).get_string ();
+    }
+    return names;
+}
+
+// The list changes while a row settles: the one that was swiped goes
+void test_swipe () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
+    set_alarms ({ stored_alarm ("a", false), stored_alarm ("b", false) });
+    var face = (Alarm.Face) find<Alarm.Face> (window);
+    var list = (Gtk.Widget) find<Gtk.ListBox> (face);
+
+    // Keep the row while it is taken out of the list
+    var swipe = find_swipe (list, "a");
+    var action = (Priel.SwipeAction) swipe.end_action;
+    set_alarms ({ stored_alarm ("c", false), stored_alarm ("b", false), stored_alarm ("a", false) });
+    ((Gtk.Widget) window).activate_action_variant (action.action_name, action.action_target);
+    iterate ();
+    assert_cmpstr (string.joinv (" ", alarm_names ()), EQ, "b c");
+
+    // The same through the row
+    assert_true (find_swipe (list, "b").activate_action ("swipe.end", null));
+    iterate (300);
+    assert_cmpstr (string.joinv (" ", alarm_names ()), EQ, "c");
+
+    // Twice is not another one
+    ((Gtk.Widget) window).activate_action_variant (action.action_name, action.action_target);
+    iterate ();
+    assert_cmpstr (string.joinv (" ", alarm_names ()), EQ, "c");
+    clear ();
+}
+
+// What a swipe does is in the menu as well
+void test_menu () {
+    set_alarms ({ stored_alarm ("a", false) });
+    var row = (Gtk.Widget) find<Alarm.Row> (window);
+    var swipe = (Priel.SwipeAction) ((Priel.SwipeBin) find<Priel.SwipeBin> (row)).end_action;
+    var menu = (MenuModel) ((Priel.ContextBin) find<Priel.ContextBin> (row)).menu_model;
+    var section = (MenuModel) menu.get_item_link (1, Menu.LINK_SECTION);
+    assert_cmpstr ((string) section.get_item_attribute_value (0, Menu.ATTRIBUTE_ACTION, null), EQ, swipe.action_name);
+    assert_cmpvariant (section.get_item_attribute_value (0, Menu.ATTRIBUTE_TARGET, null), swipe.action_target);
+    clear ();
+}
+
+void test_swipe_running_timer () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "timer");
+    var face = (Clocks.Timer.Face) find<Clocks.Timer.Face> (window);
+    var item = new Clocks.Timer.Item (0, 5, 0, "tea");
+    face.start (item);
+    iterate ();
+    var list = (Gtk.Widget) find<Gtk.ListBox> (face);
+    var action = (Priel.SwipeAction) find_swipe (list, "tea").end_action;
+    assert_false (action.enabled);
+    item.state = Clocks.Timer.Item.State.PAUSED;
+    assert_true (action.enabled);
+    find_swipe (list, "tea").activate_action ("swipe.end", null);
+    iterate (300);
+    assert_cmpuint ((uint) new GLib.Settings ("org.gnome.clocks").get_value ("timers").n_children (), EQ, 0);
+}
+#endif
+
 // Digits as they are typed on the on-screen keyboard
 void type_text (Gtk.SpinButton spin_button, string text) {
     spin_button.grab_focus ();
@@ -505,6 +581,11 @@ int main (string[] args) {
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
     Test.add_func ("/dialogs/bottom-label", test_bottom_label);
     Test.add_func ("/layout/narrow", test_narrow);
+#if HAVE_PRIEL
+    Test.add_func ("/touch/swipe", test_swipe);
+    Test.add_func ("/touch/menu", test_menu);
+    Test.add_func ("/touch/swipe-running-timer", test_swipe_running_timer);
+#endif
 
     try {
         app.register ();

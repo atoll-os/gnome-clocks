@@ -60,6 +60,10 @@ clocks_vala_sources = files(
   'world-standalone.vala',
 )
 
+if priel.found()
+  clocks_vala_sources += files('row-touch.vala')
+endif
+
 clocks_test_sources = [
   vapi_sources,
   clocks_vala_sources,
@@ -105,6 +109,11 @@ clocks_dependencies = [
   libadwaita,
   clocks_c_dep,
 ]
+
+if priel.found()
+  clocks_dependencies += priel
+  clocks_vala_args += ['-D', 'HAVE_PRIEL']
+endif
 
 executable(
   'gnome-clocks',

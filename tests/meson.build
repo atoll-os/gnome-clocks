@@ -85,8 +85,12 @@ endif
 dbus_run_session = find_program('dbus-run-session', required: false)
 xvfb_run = find_program('xvfb-run', required: false)
 if xvfb_run.found() and dbus_run_session.found()
+  parts = {'app': '100', 'dialogs': '200', 'layout': '300'}
+  if priel.found()
+    parts += {'touch': '400'}
+  endif
   # servers of their own, xvfb-run may choose one number twice at the same time
-  foreach part, server : {'app': '100', 'dialogs': '200', 'layout': '300'}
+  foreach part, server : parts
     test(
       part,
       dbus_run_session,
