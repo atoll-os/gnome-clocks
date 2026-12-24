@@ -72,6 +72,14 @@ public class Clocks.HeaderBar : Adw.Bin {
     private unowned Adw.ViewStack start_button_stack;
     [GtkChild]
     private unowned Adw.HeaderBar header_bar;
+    [GtkChild]
+    private unowned Gtk.MenuButton menu_button;
+
+#if HAVE_PRIEL
+    construct {
+        MenuSheet.use_when_narrow (menu_button, _("Main Menu"), () => narrow);
+    }
+#endif
 
     private void update_new_button () {
         start_button_stack.visible_child_name = narrow || button_mode == NONE ? "empty" : "new";

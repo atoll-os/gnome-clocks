@@ -60,7 +60,7 @@ clocks_vala_sources = files(
 )
 
 if priel.found()
-  clocks_vala_sources += files('row-touch.vala', 'time-chooser-priel.vala')
+  clocks_vala_sources += files('menu-sheet.vala', 'row-touch.vala', 'time-chooser-priel.vala')
 else
   clocks_vala_sources += files('time-chooser.vala')
 endif
