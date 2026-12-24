@@ -153,10 +153,44 @@
 	padding: 6px 12px;
 }
 
-.narrow headerbar menubutton > button,
-.narrow dialog headerbar button {
-	min-width: 38px;
-	min-height: 38px;
+/* 44px to touch, 34px to see: the border is not painted, but a part of the button */
+.narrow headerbar button {
+	min-height: 34px;
+	padding-top: 0;
+	padding-bottom: 0;
+	border: 5px solid transparent;
+	border-radius: 14px;
+	background-clip: padding-box;
+	margin: -5px -3px;
+	outline-offset: -7px;
+}
+
+.narrow headerbar button.image-button,
+.narrow headerbar menubutton > button {
+	min-width: 34px;
+	padding: 0;
+}
+
+.narrow headerbar windowcontrols > button.image-button {
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	border: none;
+}
+
+.narrow dialog searchbar entry {
+	min-height: 44px;
+}
+
+/* Leave room for the title between the buttons */
+.narrow dialog headerbar button.text-button {
+	padding-left: 8px;
+	padding-right: 8px;
+}
+
+.narrow dialog headerbar windowtitle label {
+	padding-left: 0;
+	padding-right: 0;
 }
 
 .narrow button.pill {

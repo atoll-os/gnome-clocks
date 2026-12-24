@@ -100,7 +100,7 @@ internal class SetupDialog : Adw.Dialog {
     [GtkChild]
     private unowned Gtk.Button ok_button;
     [GtkChild]
-    private unowned Gtk.Button bottom_button;
+    private unowned Adw.HeaderBar header_bar;
     [GtkChild]
     private unowned SoundChooser sound_chooser;
     private List<Item> other_alarms;
@@ -115,7 +115,7 @@ internal class SetupDialog : Adw.Dialog {
     }
 
     construct {
-        Utils.bind_button_label (ok_button, bottom_button);
+        Utils.hide_title_when_tight (this, header_bar);
         time_chooser.changed.connect (update_alarm);
         // The time left gets shorter while the dialog is open
         var clock = Utils.WallClock.get_default ();
@@ -135,7 +135,8 @@ internal class SetupDialog : Adw.Dialog {
         Object (title: alarm != null ? _("Edit Alarm") : _("New Alarm"));
 
         if (alarm != null) {
-            ok_button.label = _("_Done");
+            // GTK has this one in every language
+            ok_button.label = dgettext ("gtk40", "_Save");
         }
 
         delete_group.visible = alarm != null;

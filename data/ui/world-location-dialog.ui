@@ -7,19 +7,10 @@
     <property name="focus-widget">location_entry</property>
     <property name="width-request">320</property>
     <property name="height-request">294</property>
-    <child>
-      <object class="AdwBreakpoint">
-        <condition>max-width: 390sp</condition>
-        <setter object="cancel_button" property="visible">False</setter>
-        <setter object="button_add" property="visible">False</setter>
-        <setter object="close_button" property="visible">True</setter>
-        <setter object="bottom_bar" property="visible">True</setter>
-      </object>
-    </child>
     <property name="child">
       <object class="AdwToolbarView">
         <child type="top">
-          <object class="AdwHeaderBar" id="dialog-header-bar">
+          <object class="AdwHeaderBar" id="header_bar">
             <property name="show-end-title-buttons">False</property>
             <property name="show-start-title-buttons">False</property>
             <child>
@@ -27,14 +18,6 @@
                 <property name="label" translatable="yes">_Cancel</property>
                 <property name="use-underline">True</property>
                 <property name="valign">center</property>
-                <property name="action-name">window.close</property>
-              </object>
-            </child>
-            <child type="end">
-              <object class="GtkButton" id="close_button">
-                <property name="visible">False</property>
-                <property name="icon-name">window-close-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Close</property>
                 <property name="action-name">window.close</property>
               </object>
             </child>
@@ -59,29 +42,11 @@
             <signal name="notify::search-mode-enabled" handler="on_search_mode_notify" swapped="no"/>
             <property name="child">
               <object class="GtkSearchEntry" id="location_entry">
+                <property name="hexpand">True</property>
                 <property name="placeholder-text" translatable="yes">Search cities</property>
                 <signal name="search-changed" handler="on_search_changed" swapped="no"/>
               </object>
             </property>
-          </object>
-        </child>
-        <child type="bottom">
-          <object class="GtkBox" id="bottom_bar">
-            <property name="visible">False</property>
-            <child>
-              <object class="GtkButton" id="bottom_button">
-                <property name="sensitive" bind-source="button_add" bind-property="sensitive" bind-flags="sync-create"/>
-                <property name="hexpand">True</property>
-                <signal name="clicked" handler="add_button_clicked"/>
-                <style>
-                  <class name="pill"/>
-                  <class name="suggested-action"/>
-                </style>
-              </object>
-            </child>
-            <style>
-              <class name="bottom-actions"/>
-            </style>
           </object>
         </child>
         <child>

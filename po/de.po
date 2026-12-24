@@ -519,7 +519,7 @@ msgstr "Weltuhr _hinzufügen …"
 
 #: data/ui/world-location-dialog.ui:4
 msgid "Add World Clock"
-msgstr "Eine Weltuhr hinzufügen"
+msgstr "Neue Weltuhr"
 
 #: data/ui/world-location-dialog.ui:43
 msgid "Search cities"
@@ -617,7 +617,7 @@ msgstr "30 Minuten"
 
 #: src/alarm-setup-dialog.vala:128
 msgid "Edit Alarm"
-msgstr "Wecker bearbeiten"
+msgstr "Wecker ändern"
 
 #: src/alarm-setup-dialog.vala:131
 msgid "_Done"
