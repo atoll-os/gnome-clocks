@@ -21,8 +21,8 @@ namespace Clocks {
 /* Where a time is chosen, for an alarm (a time of the day, in the 12 or 24
  * hour clock) and for a timer (a duration with seconds, up to 99 hours).
  *
- * The rest of Clocks knows only `seconds` and `changed`, so that another way
- * to choose, such as wheels, takes the place of the fields in here.
+ * The rest of Clocks knows only `seconds` and `changed`. With Priel,
+ * time-chooser-priel.vala is built instead of this file.
  */
 [GtkTemplate (ui = "/org/gnome/clocks/ui/time-chooser.ui")]
 public class TimeChooser : Adw.Bin {

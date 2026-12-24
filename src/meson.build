@@ -42,7 +42,6 @@ clocks_vala_sources = files(
   'stopwatch-face.vala',
   'stopwatch-lap.vala',
   'stopwatch-laps-row.vala',
-  'time-chooser.vala',
   'timer-face.vala',
   'timer-item.vala',
   'timer-row.vala',
@@ -61,7 +60,9 @@ clocks_vala_sources = files(
 )
 
 if priel.found()
-  clocks_vala_sources += files('row-touch.vala')
+  clocks_vala_sources += files('row-touch.vala', 'time-chooser-priel.vala')
+else
+  clocks_vala_sources += files('time-chooser.vala')
 endif
 
 clocks_test_sources = [

@@ -285,11 +285,15 @@ Adw.Dialog open_dialog () {
 }
 
 // The focus moves when the window has it, which takes longer on a busy machine
-void wait_for_focus (Gtk.SpinButton spin_button) {
-    for (var i = 0; i < 100 && !spin_button.get_delegate ().has_focus; i++) {
+void wait_for_focus (Gtk.Widget field) {
+    var widget = field;
+    if (field is Gtk.SpinButton) {
+        widget = (Gtk.Widget) ((Gtk.SpinButton) field).get_delegate ();
+    }
+    for (var i = 0; i < 100 && !widget.has_focus; i++) {
         iterate (50);
     }
-    assert_true (spin_button.get_delegate ().has_focus);
+    assert_true (widget.has_focus);
 }
 
 #if HAVE_PRIEL
@@ -368,11 +372,73 @@ void test_swipe_running_timer () {
 }
 #endif
 
+// Where digits are typed: the numbers of Priel's time picker, or the fields of
+// spin buttons in a build without it
+Gtk.Widget[] number_fields (Gtk.Widget widget) {
+    Gtk.Widget[] found = {};
+#if HAVE_PRIEL
+    var column = find_node ((Gtk.Widget) find<TimeChooser> (widget), "time-column");
+#else
+    var column = ((Gtk.Widget) find<TimeChooser> (widget).child).get_first_child ();
+#endif
+    for (; column != null; column = column.get_next_sibling ()) {
+#if HAVE_PRIEL
+        if (column.visible) {
+#else
+        if (column is Gtk.SpinButton && column.visible) {
+#endif
+            found += (Gtk.Widget) column;
+        }
+    }
+    return found;
+}
+
+#if HAVE_PRIEL
+Gtk.Widget? find_node (Gtk.Widget widget, string css_name) {
+    if (widget.get_css_name () == css_name) {
+        return widget;
+    }
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        var found = find_node (child, css_name);
+        if (found != null) {
+            return found;
+        }
+    }
+    return null;
+}
+
+Gtk.IMContext input_method (Gtk.Widget field) {
+    var controllers = field.observe_controllers ();
+    for (var i = 0; i < controllers.get_n_items (); i++) {
+        var keys = controllers.get_item (i) as Gtk.EventControllerKey;
+        if (keys != null && ((Gtk.EventControllerKey) keys).get_im_context () != null) {
+            return (Gtk.IMContext) ((Gtk.EventControllerKey) keys).get_im_context ();
+        }
+    }
+    assert_not_reached ();
+}
+#endif
+
+// Which keys an on-screen keyboard shows
+Gtk.InputPurpose input_purpose (Gtk.Widget field) {
+#if HAVE_PRIEL
+    return input_method (field).input_purpose;
+#else
+    return ((Gtk.Text) ((Gtk.SpinButton) field).get_delegate ()).input_purpose;
+#endif
+}
+
 // Digits as they are typed on the on-screen keyboard
-void type_text (Gtk.SpinButton spin_button, string text) {
-    spin_button.grab_focus ();
-    wait_for_focus (spin_button);
+void type_text (Gtk.Widget field, string text) {
+    field.grab_focus ();
+    wait_for_focus (field);
     iterate (50);
+#if HAVE_PRIEL
+    for (var i = 0; i < text.length; i++) {
+        Signal.emit_by_name (input_method (field), "commit", text.substring (i, 1));
+    }
+#else
+    var spin_button = (Gtk.SpinButton) field;
     int start, end;
     assert_true (spin_button.get_selection_bounds (out start, out end));
     assert_cmpint (end - start, EQ, spin_button.text.char_count ());
@@ -382,26 +448,16 @@ void type_text (Gtk.SpinButton spin_button, string text) {
         spin_button.get_delegate ().insert_text (text.substring (i, 1), 1, ref position);
         spin_button.get_delegate ().set_position (position);
     }
+#endif
     iterate (50);
-}
-
-Gtk.SpinButton[] spin_buttons (Gtk.Widget widget) {
-    Gtk.SpinButton[] found = {};
-    var box = (Gtk.Widget) find<TimeChooser> (widget).child;
-    for (var child = box.get_first_child (); child != null; child = child.get_next_sibling ()) {
-        if (child is Gtk.SpinButton && child.visible) {
-            found += (Gtk.SpinButton) child;
-        }
-    }
-    return found;
 }
 
 void test_type_alarm () {
     ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
     var dialog = (Alarm.SetupDialog) open_dialog ();
-    var fields = spin_buttons (dialog);
+    var fields = number_fields (dialog);
     assert_cmpint (fields.length, EQ, 2);
-    assert_true (((Gtk.Text) fields[0].get_delegate ()).input_purpose == Gtk.InputPurpose.DIGITS);
+    assert_true (input_purpose (fields[0]) == Gtk.InputPurpose.DIGITS);
     wait_for_focus (fields[0]);
 
     type_text (fields[0], "7");
@@ -424,16 +480,81 @@ void test_type_timer () {
     ((Gtk.Widget) window).activate_action ("set-page", "s", "timer");
     open_dialog ();
     var chooser = (TimeChooser) find<TimeChooser> (window.visible_dialog);
-    var fields = spin_buttons (window.visible_dialog);
+    var start = (Gtk.Button) find<Gtk.Button> (window.visible_dialog.child, "pill");
+    assert_false (start.sensitive);
+    var fields = number_fields (window.visible_dialog);
     assert_cmpint (fields.length, EQ, 3);
     // 90 minutes are an hour and a half
     type_text (fields[1], "90");
     assert_cmpint (chooser.seconds, EQ, 90 * 60);
+    assert_true (start.sensitive);
     fields[2].grab_focus ();
     iterate (50);
     assert_cmpint (chooser.seconds, EQ, 90 * 60);
-    assert_cmpint (fields[0].get_value_as_int (), EQ, 1);
+    type_text (fields[2], "15");
+    assert_cmpint (chooser.seconds, EQ, 90 * 60 + 15);
+    // Up to 99 hours
+    type_text (fields[0], "99");
+    assert_cmpint (chooser.seconds, EQ, 99 * 3600 + 30 * 60 + 15);
     window.visible_dialog.force_close ();
+    iterate (200);
+}
+
+// The hours of the 12 hour clock, and 12 AM is midnight
+void test_twelve_hours () {
+    var settings = new GLib.Settings ("org.gnome.desktop.interface");
+    settings.set_string ("clock-format", "12h");
+    iterate ();
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
+    open_dialog ();
+    var chooser = (TimeChooser) find<TimeChooser> (window.visible_dialog);
+    var fields = number_fields (window.visible_dialog);
+    chooser.seconds = 5 * 3600;
+    type_text (fields[0], "12");
+    assert_cmpint (chooser.seconds, EQ, 0);
+    chooser.seconds = 13 * 3600 + 5 * 60;
+    // From 1 PM to 9 PM
+    type_text (fields[0], "9");
+    assert_cmpint (chooser.seconds, EQ, 21 * 3600 + 5 * 60);
+
+#if HAVE_PRIEL
+    // The dialog follows the setting
+    var half = (Gtk.Widget) find<Adw.ToggleGroup> (chooser);
+    assert_true (half.visible);
+    settings.set_string ("clock-format", "24h");
+    iterate ();
+    assert_false (half.visible);
+    assert_cmpint (chooser.seconds, EQ, 21 * 3600 + 5 * 60);
+    type_text (fields[0], "13");
+    assert_cmpint (chooser.seconds, EQ, 13 * 3600 + 5 * 60);
+#endif
+    window.visible_dialog.force_close ();
+    settings.reset ("clock-format");
+    iterate (200);
+}
+
+// Looking at an alarm and closing the dialog with "Done" leaves its time, in
+// both clocks
+void test_edit_keeps_time () {
+    var settings = new GLib.Settings ("org.gnome.desktop.interface");
+    foreach (unowned var format in new string[] { "24h", "12h" }) {
+        settings.set_string ("clock-format", format);
+        iterate ();
+        foreach (var minutes in new int[] { 0, 6 * 60 + 52, 12 * 60, 23 * 60 + 59 }) {
+            var alarm = new Alarm.Item ();
+            alarm.name = "";
+            alarm.time = { minutes / 60, minutes % 60 };
+            var dialog = new Alarm.SetupDialog (alarm, new GLib.ListStore (typeof (Alarm.Item)));
+            dialog.present (window);
+            iterate ();
+            var edited = new Alarm.Item ();
+            dialog.apply_to_alarm (edited);
+            assert_cmpint (edited.time.hour * 60 + edited.time.minute, EQ, minutes);
+            dialog.force_close ();
+            iterate ();
+        }
+    }
+    settings.reset ("clock-format");
     iterate (200);
 }
 
@@ -491,6 +612,21 @@ void assert_targets (Gtk.Widget widget, string name) {
     if (!widget.get_mapped () || widget is Adw.Banner) {
         return;
     }
+#if HAVE_PRIEL
+    // The arrows have the stock size. The numbers do the same, and are what
+    // a thumb rolls or taps.
+    if (widget is Priel.TimePicker) {
+        foreach (var field in number_fields (widget.parent)) {
+            Graphene.Rect number;
+            field.compute_bounds (field, out number);
+            if (number.get_width () < 48 || number.get_height () < 48) {
+                Test.message ("%s: a number of %g × %g px", name, number.get_width (), number.get_height ());
+                Test.fail ();
+            }
+        }
+        return;
+    }
+#endif
     if ((widget is Gtk.Button || widget is Gtk.Switch) && !(widget.parent is Gtk.MenuButton && widget.parent.parent is Gtk.Text)) {
         Graphene.Rect bounds;
         widget.compute_bounds (widget, out bounds);
@@ -578,6 +714,8 @@ int main (string[] args) {
 
     Test.add_func ("/dialogs/type-alarm", test_type_alarm);
     Test.add_func ("/dialogs/type-timer", test_type_timer);
+    Test.add_func ("/dialogs/twelve-hours", test_twelve_hours);
+    Test.add_func ("/dialogs/edit-keeps-time", test_edit_keeps_time);
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
     Test.add_func ("/dialogs/bottom-label", test_bottom_label);
     Test.add_func ("/layout/narrow", test_narrow);
