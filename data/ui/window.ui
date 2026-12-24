@@ -11,6 +11,7 @@
         <setter object="switcher_bar" property="reveal">True</setter>
         <setter object="header_bar" property="title-widget"/>
         <setter object="header_bar" property="narrow">True</setter>
+        <setter object="world" property="narrow">True</setter>
         <setter object="alarm" property="narrow">True</setter>
       </object>
     </child>

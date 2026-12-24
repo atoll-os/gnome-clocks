@@ -25,6 +25,7 @@ public class Face : Adw.Bin, Clocks.Clock {
 
     public PanelId panel_id { get { return WORLD; } }
     public ButtonMode button_mode { get; set; default = NEW; }
+    public bool narrow { get; set; default = false; }
     // Translators: Tooltip for the + button
     public string? new_label { get; default = _("Add Location"); }
 
@@ -68,6 +69,7 @@ public class Face : Adw.Bin, Clocks.Clock {
         listbox.bind_model (sorted_locations, (item) => {
             var row = new Row ((Item) item);
 
+            bind_property ("narrow", row, "narrow", SYNC_CREATE);
             row.remove_clock.connect (() => delete_location ((Item) item));
 
 #if HAVE_PRIEL
