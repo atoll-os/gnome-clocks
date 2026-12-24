@@ -27,8 +27,8 @@ invented alarms, at text size 1.0 and 1.5.
 | An alarm's row has no x; "Remove Alarm" is in its dialog | narrow window |
 | Large numbers stop growing where they would not fit | everywhere |
 
-The time is chosen in one widget, `ClocksTimeChooser` (`src/time-chooser.vala`). Clocks knows only its
-`seconds` and its signal `changed`: a time picker from another library goes in there.
+The time is chosen in one widget, `ClocksTimeChooser`. Clocks knows only its `seconds` and its signal
+`changed`. Without Priel it has the fields of `src/time-chooser.vala`, with Priel the time picker below.
 
 ## Over the lock
 
@@ -42,6 +42,14 @@ what shows on the lock screen.
 | --- | --- | --- |
 | Swipe a row towards the start | deletes it, with Undo | alarm: its dialog; location and timer: the button in the row |
 | Long press, right click or Menu key | alarm: edit, delete; location: open, delete | tapping the row, and as above |
+
+The time of an alarm and the duration of a timer are set with `PrielTimePicker` (`src/time-chooser-priel.vala`):
+
+- A finger on a number rolls it; the page scrolls from beside the numbers. The arrows are the second way.
+- A tap on a number opens the digits of the on-screen keyboard. It does not come with the focus, so the dialog for a
+  new alarm opens at its full height.
+- 12 or 24 hours follow the setting of the system, also while the dialog is open.
+- The arrows have the stock 34 px, not the 48 px of the other buttons. The number does the same and is larger.
 
 A running timer cannot be swiped away, as it has no delete button either: pause it first.
 

@@ -23,8 +23,9 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | Label the new buttons in every language | Atoll | carried |
 | Keep an alarm that snoozes without the wake-up service | Atoll | carried |
 | Swipe a row to delete it, long press for a menu | Atoll, with [Priel](https://github.com/atoll-os/priel) | carried |
+| Set times with the time picker of Priel | Atoll, with Priel | carried |
 
-What the last eight change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
+What the last nine change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
 
 Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The alarm's scheduling is
 tested by `tests/alarm-wakeup.py` (meson test `alarm-wakeup`), the timer's by `tests/timer-wakeup.py`
@@ -36,4 +37,4 @@ Both have a by-hand before/after check, `tests/alarm-reload-scenario.py` and
 waits minutes for something to ring.
 
 Priel is optional: `-Dpriel=enabled`, `disabled` or `auto`. A package passes `enabled`, or a missing build
-dependency drops the gestures silently.
+dependency drops the gestures and the time picker silently. It needs Priel 0.0.4.

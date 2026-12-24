@@ -20,5 +20,5 @@ option(
   'priel',
   type: 'feature',
   value: 'auto',
-  description: 'Swipes and context menus in the lists, with the Priel widgets',
+  description: 'Swipes and context menus in the lists and the time picker, with the Priel widgets',
 )

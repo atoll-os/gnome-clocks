@@ -27,8 +27,8 @@ icu_uc = dependency('icu-uc', version: '>=60.0')
 libgeoclue = dependency('libgeoclue-2.0', version: '>=2.4')
 libadwaita = dependency ('libadwaita-1', version: '>=1.8.rc')
 
-# the first version with bindings for Vala
-priel = dependency('priel-0', version: '>= 0.0.3', required: get_option('priel'))
+# the first version with the time picker
+priel = dependency('priel-0', version: '>= 0.0.4', required: get_option('priel'))
 
 cc = meson.get_compiler('c')
 math = cc.find_library('m', required: false)
