@@ -23,8 +23,10 @@ invented alarms, at text size 1.0 and 1.5.
 | Undo after deleting an alarm, a location or a timer | everywhere |
 | A tap selects the hour or the minute; two digits replace it, and after the hour come the minutes | everywhere |
 | "Rings in 7 hours, 20 minutes" while setting an alarm | everywhere |
-| New Alarm, Add Location, New Timer and a dialog's main button at the bottom, buttons of 48 px | narrow window |
-| An alarm's row has no x; "Remove Alarm" is in its dialog | narrow window |
+| New Alarm, Add Location and New Timer at the bottom, buttons of 48 px; in the header bar 44 px, of which 34 px are painted | narrow window |
+| Cancel and Add or Save in the header bar of a dialog, as in Atoll's other apps: the keyboard would cover the bottom. The title gives way to large text | everywhere |
+| Escape, or going back, closes the dialog for a city; it closed the search only and left an empty dialog | everywhere |
+| The rows of alarms and cities have no x: a swipe or a long press deletes them. Without Priel the cities keep it | narrow window |
 | Large numbers stop growing where they would not fit | everywhere |
 
 The time is chosen in one widget, `ClocksTimeChooser`. Clocks knows only its `seconds` and its signal
@@ -40,8 +42,10 @@ what shows on the lock screen.
 
 | Gesture | Does | Second way |
 | --- | --- | --- |
-| Swipe a row towards the start | deletes it, with Undo | alarm: its dialog; location and timer: the button in the row |
+| Swipe a row towards the start | deletes it, with Undo | the x of the row in a wide window; alarm: its dialog and the menu; location: the menu; timer: the button in the row |
 | Long press, right click or Menu key | alarm: edit, delete; location: open, delete | tapping the row, and as above |
+
+The main menu of a narrow window is a sheet, without the keyboard shortcuts (`src/menu-sheet.vala`).
 
 The time of an alarm and the duration of a timer are set with `PrielTimePicker` (`src/time-chooser-priel.vala`):
 

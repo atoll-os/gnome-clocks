@@ -45,7 +45,7 @@ private class LocationDialog : Adw.Dialog {
     [GtkChild]
     private unowned Gtk.Button button_add;
     [GtkChild]
-    private unowned Gtk.Button bottom_button;
+    private unowned Adw.HeaderBar header_bar;
 
     private Face world;
     private ListStore locations;
@@ -62,7 +62,7 @@ private class LocationDialog : Adw.Dialog {
     private const int RESULT_COUNT_LIMIT = 12;
 
     public LocationDialog (Face world_face) {
-        Utils.bind_button_label (button_add, bottom_button);
+        Utils.hide_title_when_tight (this, header_bar);
 
         // HACK: We set the key capture widget on the entry
         // rather than the search bar. This way when pressing
@@ -85,10 +85,9 @@ private class LocationDialog : Adw.Dialog {
 
     [GtkCallback]
     private void on_search_mode_notify (GLib.Object object, GLib.ParamSpec param) {
-        // Pressing ESC will close the search bar, we don't want that.
-        var search_bar = (Gtk.SearchBar) object;
-        if (!search_bar.search_mode_enabled)
-            search_bar.search_mode_enabled = true;
+        // Escape, or going back on a phone, closes the search bar. Nothing is left without it.
+        if (!((Gtk.SearchBar) object).search_mode_enabled)
+            close ();
     }
 
     [GtkCallback]

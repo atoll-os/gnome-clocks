@@ -355,6 +355,73 @@ void test_menu () {
     clear ();
 }
 
+bool has_action (MenuModel model, string name) {
+    for (var i = 0; i < model.get_n_items (); i++) {
+        string? action = null;
+        model.get_item_attribute (i, Menu.ATTRIBUTE_ACTION, "s", out action);
+        var section = model.get_item_link (i, Menu.LINK_SECTION);
+        if (action == name || (section != null && has_action ((MenuModel) section, name))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A sheet in a narrow window, and a popover in a wide one, also after that
+void test_main_menu () {
+    var button = (Gtk.MenuButton) find<Gtk.MenuButton> ((Gtk.Widget) find<HeaderBar> (window));
+
+    window.set_default_size (360, 700);
+    iterate (300);
+    button.popup ();
+    iterate (300);
+    assert_true (window.visible_dialog is Priel.MenuSheet);
+    var sheet = (Priel.MenuSheet) window.visible_dialog;
+    assert_cmpstr (sheet.title, EQ, "Main Menu");
+    assert_true (has_action ((MenuModel) sheet.menu_model, "win.about"));
+    assert_false (has_action ((MenuModel) sheet.menu_model, "app.shortcuts"));
+    sheet.force_close ();
+    iterate (300);
+    assert_false (button.active);
+
+    window.set_default_size (900, 700);
+    iterate (300);
+    button.popup ();
+    iterate (300);
+    assert_null (window.visible_dialog);
+    assert_true (has_action ((MenuModel) button.menu_model, "app.shortcuts"));
+    button.popdown ();
+    iterate (300);
+}
+
+// A swipe is hard to find with a mouse: the button is there in a wide window
+void test_delete_button () {
+    set_alarms ({ stored_alarm ("a", false) });
+    var world = (World.Face) find<World.Face> (window);
+    var berlin = ((GWeather.Location) GWeather.Location.get_world ()).find_nearest_city (52.5, 13.4);
+    world.add_location ((GWeather.Location) berlin);
+    iterate ();
+    var alarm = (Gtk.Widget) find<Alarm.Row> (window);
+    var city = (Gtk.Widget) find<World.Row> (window);
+
+    foreach (var width in new int[] { 360, 900, 360 }) {
+        window.set_default_size (width, 700);
+        iterate (300);
+        assert_true (((Gtk.Widget) find<Gtk.Button> (alarm, "circular")).visible == (width == 900));
+        assert_true (((Gtk.Widget) find<Gtk.Button> (city, "circular")).visible == (width == 900));
+        // The menu is there at any width
+        assert_nonnull (((Priel.ContextBin) find<Priel.ContextBin> (alarm)).menu_model);
+        assert_nonnull (((Priel.ContextBin) find<Priel.ContextBin> (city)).menu_model);
+    }
+
+    window.set_default_size (900, 700);
+    iterate (300);
+    ((Gtk.Button) find<Gtk.Button> (city, "circular")).clicked ();
+    iterate ();
+    assert_null (find<World.Row> (window));
+    clear ();
+}
+
 void test_swipe_running_timer () {
     ((Gtk.Widget) window).activate_action ("set-page", "s", "timer");
     var face = (Clocks.Timer.Face) find<Clocks.Timer.Face> (window);
@@ -572,19 +639,56 @@ void test_ring_time_label () {
     iterate (200);
 }
 
-// The button at the bottom says the same as the one in the header bar, whose
-// label is translated with a mnemonic
-void test_bottom_label () {
-    assert_cmpstr (Utils.without_mnemonic ("_Add"), EQ, "Add");
-    assert_cmpstr (Utils.without_mnemonic ("Hin_zufügen"), EQ, "Hinzufügen");
-    assert_cmpstr (Utils.without_mnemonic ("追加(_A)"), EQ, "追加");
+Gtk.Button? find_label (Gtk.Widget widget, string label) {
+    if (widget is Gtk.Button && ((Gtk.Button) widget).label == label && widget.get_mapped ()) {
+        return (Gtk.Button) widget;
+    }
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        var found = find_label (child, label);
+        if (found != null) {
+            return found;
+        }
+    }
+    return null;
+}
+
+// Cancel and Add or Save are in the header bar, and nowhere else
+void check_words (Adw.Dialog dialog, string word) {
+    var header_bar = (Gtk.Widget) find<Adw.HeaderBar> (dialog.child);
+    assert_nonnull (find_label (header_bar, "_Cancel"));
+    assert_nonnull (find_label (header_bar, word));
+    assert_null (find<Gtk.Button> (dialog.child, "pill"));
+}
+
+void test_words () {
+    window.set_default_size (360, 700);
     foreach (unowned var page in new string[] { "world", "alarm" }) {
         ((Gtk.Widget) window).activate_action ("set-page", "s", page);
-        var button = (Gtk.Button) find<Gtk.Button> (open_dialog ().child, "pill");
-        assert_cmpstr (button.label, EQ, "Add");
+        iterate (200);
+        check_words (open_dialog (), "_Add");
         window.visible_dialog.force_close ();
         iterate (200);
     }
+
+    var alarm = new Alarm.Item ();
+    alarm.name = "";
+    alarm.time = { 6, 52 };
+    var dialog = new Alarm.SetupDialog (alarm, new GLib.ListStore (typeof (Alarm.Item)));
+    dialog.present (window);
+    iterate (200);
+    check_words (dialog, "_Save");
+    dialog.force_close ();
+    iterate (200);
+}
+
+// It closed the search bar only, and left a dialog without one
+void test_escape_search () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "world");
+    var dialog = open_dialog ();
+    var entry = (Gtk.SearchEntry) find<Gtk.SearchEntry> (dialog.child);
+    entry.stop_search ();
+    iterate (300);
+    assert_null (window.visible_dialog);
 }
 
 // The minimum width of what is shown, in the narrow window of a phone
@@ -632,7 +736,12 @@ void assert_targets (Gtk.Widget widget, string name) {
         widget.compute_bounds (widget, out bounds);
         // Seven days share the width of one row
         var width = widget.parent.has_css_class ("day-picker") ? 40 : 48;
-        if (bounds.get_width () < width || bounds.get_height () < 48) {
+        var height = 48;
+        // The height of the header bar has no room for more
+        if (widget.get_ancestor (typeof (Adw.HeaderBar)) != null) {
+            width = height = 44;
+        }
+        if (bounds.get_width () < width || bounds.get_height () < height) {
             Test.message ("%s: a %s of %g × %g px", name, widget.get_type ().name (),
                           bounds.get_width (), bounds.get_height ());
             Test.fail ();
@@ -717,11 +826,14 @@ int main (string[] args) {
     Test.add_func ("/dialogs/twelve-hours", test_twelve_hours);
     Test.add_func ("/dialogs/edit-keeps-time", test_edit_keeps_time);
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
-    Test.add_func ("/dialogs/bottom-label", test_bottom_label);
+    Test.add_func ("/dialogs/words", test_words);
+    Test.add_func ("/dialogs/escape-search", test_escape_search);
     Test.add_func ("/layout/narrow", test_narrow);
 #if HAVE_PRIEL
     Test.add_func ("/touch/swipe", test_swipe);
     Test.add_func ("/touch/menu", test_menu);
+    Test.add_func ("/touch/delete-button", test_delete_button);
+    Test.add_func ("/touch/main-menu", test_main_menu);
     Test.add_func ("/touch/swipe-running-timer", test_swipe_running_timer);
 #endif
 

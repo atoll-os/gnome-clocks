@@ -22,6 +22,7 @@ namespace World {
 [GtkTemplate (ui = "/org/gnome/clocks/ui/world-row.ui")]
 private class Row : Adw.ActionRow {
     public Item location { get; set; }
+    public bool narrow { get; set; default = false; }
 
     [GtkChild]
     private unowned Gtk.Label time_label;
@@ -52,6 +53,10 @@ private class Row : Adw.ActionRow {
             return true;
         });
         location_binds.bind ("time-label", time_label, "label", SYNC_CREATE);
+#if HAVE_PRIEL
+        // With a finger a swipe deletes it, or the menu of the row
+        bind_property ("narrow", delete_button, "visible", SYNC_CREATE | INVERT_BOOLEAN);
+#endif
         location_binds.bind_property ("automatic", delete_button, "sensitive", SYNC_CREATE, (binding, src, ref target) => {
             var is_automatic = (bool) src;
 

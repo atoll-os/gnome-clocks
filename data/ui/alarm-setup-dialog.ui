@@ -9,10 +9,6 @@
     <child>
       <object class="AdwBreakpoint">
         <condition>max-width: 450sp</condition>
-        <setter object="cancel_button" property="visible">False</setter>
-        <setter object="ok_button" property="visible">False</setter>
-        <setter object="close_button" property="visible">True</setter>
-        <setter object="bottom_bar" property="visible">True</setter>
         <setter object="repeats" property="narrow">True</setter>
       </object>
     </child>
@@ -25,21 +21,13 @@
             <property name="child">
               <object class="AdwToolbarView">
                 <child type="top">
-                  <object class="AdwHeaderBar">
+                  <object class="AdwHeaderBar" id="header_bar">
                     <property name="show-start-title-buttons">False</property>
                     <property name="show-end-title-buttons">False</property>
                     <child>
                       <object class="GtkButton" id="cancel_button">
                         <property name="label" translatable="yes">_Cancel</property>
                         <property name="use-underline">True</property>
-                        <signal name="clicked" handler="cancel" swapped="no"/>
-                      </object>
-                    </child>
-                    <child type="end">
-                      <object class="GtkButton" id="close_button">
-                        <property name="visible">False</property>
-                        <property name="icon-name">window-close-symbolic</property>
-                        <property name="tooltip-text" translatable="yes">Close</property>
                         <signal name="clicked" handler="cancel" swapped="no"/>
                       </object>
                     </child>
@@ -53,27 +41,6 @@
                         </style>
                       </object>
                     </child>
-                  </object>
-                </child>
-                <!-- On a phone the words need the width of the header bar, and
-                     the thumb is down here -->
-                <child type="bottom">
-                  <object class="GtkBox" id="bottom_bar">
-                    <property name="visible">False</property>
-                    <child>
-                      <object class="GtkButton" id="bottom_button">
-                        <property name="sensitive" bind-source="ok_button" bind-property="sensitive" bind-flags="sync-create"/>
-                        <property name="hexpand">True</property>
-                        <signal name="clicked" handler="add" swapped="no"/>
-                        <style>
-                          <class name="pill"/>
-                          <class name="suggested-action"/>
-                        </style>
-                      </object>
-                    </child>
-                    <style>
-                      <class name="bottom-actions"/>
-                    </style>
                   </object>
                 </child>
                 <property name="content">

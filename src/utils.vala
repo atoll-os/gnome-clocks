@@ -57,19 +57,13 @@ public string isolate (string text) {
     return "\u2068" + text + "\u2069";
 }
 
-public string without_mnemonic (string label) {
-    // Labels in other scripts have the letter behind them: "追加(_A)"
-    var start = label.index_of ("(_");
-    var end = start >= 0 ? label.index_of (")", start) : -1;
-    var text = end >= 0 ? label.splice (start, end + 1) : label;
-    return text.replace ("_", "").strip ();
-}
-
-// The words of @source, which has a mnemonic, on a button without one
-public void bind_button_label (Gtk.Button source, Gtk.Button target) {
-    source.bind_property ("label", target, "label", SYNC_CREATE, (binding, from, ref to) => {
-        to.set_string (without_mnemonic ((string) from));
-        return true;
+// With large text a narrow window has room for the two buttons of an editor
+// only. A breakpoint would unmap the entry that has the focus, and the
+// on-screen keyboard would stay away.
+public void hide_title_when_tight (Adw.Dialog dialog, Adw.HeaderBar header_bar) {
+    dialog.map.connect (() => {
+        var width = ((Gtk.Widget) dialog.get_root ()).get_width ();
+        header_bar.show_title = width > Adw.LengthUnit.SP.to_px (260, dialog.get_settings ());
     });
 }
 
