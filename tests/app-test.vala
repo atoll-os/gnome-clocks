@@ -367,6 +367,19 @@ bool has_action (MenuModel model, string name) {
     return false;
 }
 
+Gtk.Widget? find_close (Gtk.Widget widget) {
+    if (widget is Gtk.Button && widget.has_css_class ("close")) {
+        return widget;
+    }
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        var close = find_close (child);
+        if (close != null) {
+            return close;
+        }
+    }
+    return null;
+}
+
 // A sheet in a narrow window, and a popover in a wide one, also after that
 void test_main_menu () {
     var button = (Gtk.MenuButton) find<Gtk.MenuButton> ((Gtk.Widget) find<HeaderBar> (window));
@@ -380,6 +393,12 @@ void test_main_menu () {
     assert_cmpstr (sheet.title, EQ, "Main Menu");
     assert_true (has_action ((MenuModel) sheet.menu_model, "win.about"));
     assert_false (has_action ((MenuModel) sheet.menu_model, "app.shortcuts"));
+    // The button is large enough for a finger, but the circle in it stays small
+    var close = find_close (sheet);
+    assert_nonnull (close);
+    assert_cmpint (close.get_first_child ().get_width (), GT, 0);
+    // An icon, without the 4 px around it
+    assert_cmpint (close.get_first_child ().get_width (), LE, 16);
     sheet.force_close ();
     iterate (300);
     assert_false (button.active);

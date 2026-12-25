@@ -172,9 +172,11 @@
 }
 
 .narrow headerbar windowcontrols > button.image-button {
-	min-width: 44px;
-	min-height: 44px;
-	padding: 0;
+	/* The rest is padding: as a least width it would make the circle in a sheet
+	   as large as the button */
+	min-width: 24px;
+	min-height: 24px;
+	padding: 10px;
 	border: none;
 }
 
