@@ -22,6 +22,9 @@
     </child>
     <child>
       <object class="AdwNavigationView" id="navigation_view">
+        <style>
+          <class name="priel-touch"/>
+        </style>
         <signal name="notify::visible-page" handler="visible_page_changed"/>
         <child>
           <object class="AdwNavigationPage" id="main_page">
@@ -127,6 +130,16 @@
             </child>
           </object>
         </child>
+      </object>
+    </child>
+    <!-- "wide" has no style, but takes the class for a finger away. The other
+         way round GTK warns about the size of the buttons when the window
+         starts narrow. It has to be below the view: above it, the breakpoint
+         would remember a view without classes, and give none back -->
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>min-width: 600.1sp</condition>
+        <setter object="navigation_view" property="css-classes">wide</setter>
       </object>
     </child>
   </template>

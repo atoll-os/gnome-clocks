@@ -94,6 +94,9 @@ public class Window : Adw.ApplicationWindow {
 
         header_bar.notify["narrow"].connect (update_narrow);
         header_bar.notify["button-mode"].connect (update_narrow);
+#if HAVE_PRIEL
+        notify["visible-dialog"].connect (update_dialog_buttons);
+#endif
 
         settings = new Settings ("org.gnome.clocks.state.window");
         settings.delay ();
@@ -156,7 +159,25 @@ public class Window : Adw.ApplicationWindow {
             remove_css_class ("narrow");
         }
         new_bar.visible = header_bar.narrow && header_bar.button_mode == NEW;
+#if HAVE_PRIEL
+        update_dialog_buttons ();
+#endif
     }
+
+#if HAVE_PRIEL
+    // A dialog is beside the widget of the window that has the class
+    private void update_dialog_buttons () {
+        if (visible_dialog == null) {
+            return;
+        }
+
+        if (header_bar.narrow) {
+            ((Adw.Dialog) visible_dialog).add_css_class ("priel-touch");
+        } else {
+            ((Adw.Dialog) visible_dialog).remove_css_class ("priel-touch");
+        }
+    }
+#endif
 
     private RingingWindow ensure_ringing_window () {
         if (ringing_window == null) {
