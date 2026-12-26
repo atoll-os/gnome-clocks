@@ -28,7 +28,7 @@ libgeoclue = dependency('libgeoclue-2.0', version: '>=2.4')
 libadwaita = dependency ('libadwaita-1', version: '>=1.8.rc')
 
 # the first version with the time picker
-priel = dependency('priel-0', version: '>= 0.0.8', required: get_option('priel'))
+priel = dependency('priel-0', version: '>= 0.0.9', required: get_option('priel'))
 
 cc = meson.get_compiler('c')
 math = cc.find_library('m', required: false)

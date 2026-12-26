@@ -756,9 +756,14 @@ void assert_targets (Gtk.Widget widget, string name) {
         // Seven days share the width of one row
         var width = widget.parent.has_css_class ("day-picker") ? 40 : 48;
         var height = 48;
-        // The height of the header bar has no room for more
+        // The height of the header bar has no room for more, and without Priel
+        // its buttons have the stock size
         if (widget.get_ancestor (typeof (Adw.HeaderBar)) != null) {
+#if HAVE_PRIEL
             width = height = 44;
+#else
+            width = height = 34;
+#endif
         }
         if (bounds.get_width () < width || bounds.get_height () < height) {
             Test.message ("%s: a %s of %g × %g px", name, widget.get_type ().name (),
@@ -812,6 +817,53 @@ void test_narrow () {
     clear ();
 }
 
+#if HAVE_PRIEL
+// The buttons at the ends of the header bar that is shown
+void assert_header_buttons (Gtk.Widget widget, string name, int size, ref int found) {
+    if (!widget.get_mapped ()) {
+        return;
+    }
+    if (widget is Gtk.Button && widget.get_ancestor (typeof (Adw.HeaderBar)) != null
+        && widget.get_ancestor (typeof (Adw.ViewSwitcher)) == null) {
+        Graphene.Rect bounds;
+        widget.compute_bounds (widget, out bounds);
+        found++;
+        if (bounds.get_height () != size) {
+            Test.message ("%s: a %s of %g × %g px", name, widget.get_type ().name (),
+                          bounds.get_width (), bounds.get_height ());
+            Test.fail ();
+        }
+    }
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        assert_header_buttons (child, name, size, ref found);
+    }
+}
+
+// For a finger only while the window is narrow, also after it was wide, and
+// in a dialog that is open meanwhile
+void test_header_buttons () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
+    foreach (var width in new int[] { 360, 900, 360, 900, 360 }) {
+        window.set_default_size (width, 700);
+        iterate (300);
+        var found = 0;
+        assert_header_buttons (window.content, "window at %i".printf (width), width == 360 ? 44 : 34, ref found);
+        assert_cmpint (found, GT, 0);
+    }
+
+    var dialog = open_dialog ();
+    foreach (var width in new int[] { 360, 900, 360 }) {
+        window.set_default_size (width, 700);
+        iterate (300);
+        var found = 0;
+        assert_header_buttons (dialog.child, "dialog at %i".printf (width), width == 360 ? 44 : 34, ref found);
+        assert_cmpint (found, GT, 0);
+    }
+    dialog.force_close ();
+    iterate (200);
+}
+#endif
+
 int main (string[] args) {
     Test.init (ref args);
     // A sound that cannot be played is no failure here, and the files are
@@ -847,6 +899,11 @@ int main (string[] args) {
     Test.add_func ("/dialogs/ring-time", test_ring_time_label);
     Test.add_func ("/dialogs/words", test_words);
     Test.add_func ("/dialogs/escape-search", test_escape_search);
+#if HAVE_PRIEL
+    // First: the style of Priel comes with the time picker of the timer page,
+    // which is there from the start, not with what a test opens
+    Test.add_func ("/layout/header-buttons", test_header_buttons);
+#endif
     Test.add_func ("/layout/narrow", test_narrow);
 #if HAVE_PRIEL
     Test.add_func ("/touch/swipe", test_swipe);

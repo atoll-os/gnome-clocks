@@ -23,7 +23,7 @@ invented alarms, at text size 1.0 and 1.5.
 | Undo after deleting an alarm, a location or a timer | everywhere |
 | A tap selects the hour or the minute; two digits replace it, and after the hour come the minutes | everywhere |
 | "Rings in 7 hours, 20 minutes" while setting an alarm | everywhere |
-| New Alarm, Add Location and New Timer at the bottom, buttons of 48 px; in the header bar 44 px, of which 34 px are painted | narrow window |
+| New Alarm, Add Location and New Timer at the bottom, buttons of 48 px; in the header bar 44 px with Priel, of which 34 px are painted | narrow window |
 | Cancel and Add or Save in the header bar of a dialog, as in Atoll's other apps: the keyboard would cover the bottom. The title gives way to large text | everywhere |
 | Escape, or going back, closes the dialog for a city; it closed the search only and left an empty dialog | everywhere |
 | The rows of alarms and cities have no x: a swipe or a long press deletes them. Without Priel the cities keep it | narrow window |
@@ -54,6 +54,10 @@ The time of an alarm and the duration of a timer are set with `PrielTimePicker` 
   new alarm opens at its full height.
 - 12 or 24 hours follow the setting of the system, also while the dialog is open.
 - The arrows have the stock 34 px, not the 48 px of the other buttons. The number does the same and is larger.
+
+The buttons in the header bar get their size from the class `priel-touch`. The window has it on its navigation view,
+and a breakpoint takes it away when the window is wide; a dialog gets it from `update_dialog_buttons ()`. The style is
+there from the start, because the page for a new timer has a time picker.
 
 A running timer cannot be swiped away, as it has no delete button either: pause it first.
 

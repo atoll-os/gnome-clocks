@@ -25,8 +25,9 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | Swipe a row to delete it, long press for a menu | Atoll, with [Priel](https://github.com/atoll-os/priel) | carried |
 | Set times with the time picker of Priel | Atoll, with Priel | carried |
 | Main menu as a sheet in a narrow window | Atoll, with Priel | carried |
-| Cancel and Save in the header bar, 44px to touch | Atoll; its style goes when [Priel](https://github.com/atoll-os/priel/issues/50) has it | carried |
+| Cancel and Save in the header bar, 44px to touch | Atoll | carried |
 | No delete button in rows of a narrow window | Atoll, for cities with Priel | carried |
+| window: Header buttons with the class of Priel | Atoll, with Priel; replaces the style of the one with 44px | carried |
 | Test the menu, the words and the rows | Atoll | carried |
 
 What the last thirteen change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
@@ -41,4 +42,4 @@ Both have a by-hand before/after check, `tests/alarm-reload-scenario.py` and
 waits minutes for something to ring.
 
 Priel is optional: `-Dpriel=enabled`, `disabled` or `auto`. A package passes `enabled`, or a missing build
-dependency drops the gestures and the time picker silently. It needs Priel 0.0.8.
+dependency drops the gestures, the time picker and the larger header buttons silently. It needs Priel 0.0.9.
