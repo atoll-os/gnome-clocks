@@ -5,6 +5,9 @@
 rings), `dialogs` (setting a time) and `layout` (360 px, text 1.0 and 1.5: everything fits
 and every button is large enough for a thumb). With Priel there is a fourth, `touch`,
 and `dialogs` types into its time picker instead of the fields.
+The `sound-*` tests play for real and count the streams that a sound server of their own has
+(`with-null-sink.sh`, into nothing): no preview outlives its page, and an alarm that is
+stopped is silent. They need PipeWire, WirePlumber and `pactl`, and are skipped without.
 `alarm-reload-scenario.py` and `timer-wakeup-scenario.py` are
 run by hand instead: they start their own X server and the real app,
 and wait minutes for something to ring.
