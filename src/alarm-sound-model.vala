@@ -22,6 +22,9 @@ namespace Alarm {
 private class SoundModel : ListModel, Object {
     ListStore store;
 
+    // Where the sounds are instead, for the tests: they run before the install
+    public static string? sounds_dir = null;
+
     construct {
         var alarms_dir = build_alarms_dir_file ();
 
@@ -86,6 +89,9 @@ private class SoundModel : ListModel, Object {
     }
 
     private static File build_alarms_dir_file () {
+        if (sounds_dir != null) {
+            return File.new_for_path ((string) sounds_dir);
+        }
         return File.new_build_filename (Config.DATADIR, "sounds/gnome/default/alarms");
     }
 

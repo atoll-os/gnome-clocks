@@ -105,6 +105,8 @@ internal class SetupDialog : Adw.Dialog {
     private unowned SoundChooser sound_chooser;
     private List<Item> other_alarms;
     private DurationModel duration_model;
+    // A field: a closure over a variable would keep the dialog alive
+    private ulong tick_id = 0;
 
     static construct {
         typeof (DayPickerRow).ensure ();
@@ -119,10 +121,11 @@ internal class SetupDialog : Adw.Dialog {
         time_chooser.changed.connect (update_alarm);
         // The time left gets shorter while the dialog is open
         var clock = Utils.WallClock.get_default ();
-        var tick_id = clock.tick.connect (update_ring_time);
+        tick_id = clock.tick.connect (update_ring_time);
         closed.connect (() => {
+            sound_chooser.close ();
             if (tick_id != 0) {
-                clock.disconnect (tick_id);
+                Utils.WallClock.get_default ().disconnect (tick_id);
                 tick_id = 0;
             }
         });

@@ -29,7 +29,11 @@ private class SoundChooser : Adw.NavigationPage {
     [GtkChild]
     private unowned Adw.PreferencesGroup sound_group;
 
-    private Utils.Bell bell;
+    private Utils.Bell? bell;
+    private GenericArray<unowned SoundChooserRow> rows = new GenericArray<unowned SoundChooserRow> ();
+    private unowned Gtk.Window? window;
+    // The dialog around this page is about to go
+    private bool closed = false;
 
     public const string SILENT_SOUND_URI = "resource:///org/gnome/clocks/sounds/silent";
 
@@ -41,33 +45,77 @@ private class SoundChooser : Adw.NavigationPage {
         notify["sound"].connect (() => {
             update ();
         });
-        notify["parent"].connect (() => {
-            stop_bell ();
-            update ();
+        // Told when another page comes, and at the start of a swipe back, but
+        // not when the dialog or the window closes with this page open
+        hiding.connect (stop_preview);
+        unmap.connect (() => {
+            stop_preview ();
+            if (window != null) {
+                ((Gtk.Window) window).notify["is-active"].disconnect (window_changed);
+                ((Gtk.Window) window).notify["suspended"].disconnect (window_changed);
+                window = null;
+            }
         });
-        hiding.connect (() => {
-            stop_bell ();
-            update ();
+        map.connect (() => {
+            window = get_root () as Gtk.Window;
+            if (window != null) {
+                ((Gtk.Window) window).notify["is-active"].connect (window_changed);
+                ((Gtk.Window) window).notify["suspended"].connect (window_changed);
+            }
         });
         sound_group.bind_model (model, (item) => {
             var row = new SoundChooserRow ((Sound) item);
             row.activated.connect (row_activated);
-            update.connect (() => update_row (row));
+            rows.add (row);
+            update_row (row);
             return row;
         });
         update ();
     }
 
+    // Silence, and no preview any more: the dialog closes
+    public void close () {
+        closed = true;
+        stop_preview ();
+    }
+
+    private void stop_preview () {
+        if (stop_bell ()) {
+            update ();
+        }
+    }
+
+    // Another app, the lock screen or a dark screen
+    private void window_changed () {
+        if (window == null || !((Gtk.Window) window).is_active || ((Gtk.Window) window).suspended) {
+            stop_preview ();
+        }
+    }
+
+    // Not from a tap that comes while the page leaves: nothing would stop it
+    private bool can_preview () {
+        var view = get_ancestor (typeof (Adw.NavigationView)) as Adw.NavigationView;
+        return !closed && get_mapped () && (view == null || ((Adw.NavigationView) view).visible_page == this);
+    }
+
     private void ring_bell () {
-        if (sound.uri != SILENT_SOUND_URI) {
-            bell = new Utils.Bell (GLib.File.new_for_uri (sound.uri));
-            bell.ring ();
+        if (sound.uri == SILENT_SOUND_URI || !can_preview ()) {
+            return;
+        }
+
+        var preview = new Utils.Bell (GLib.File.new_for_uri (sound.uri));
+        preview.preview_ended.connect (() => {
+            bell = null;
+            update ();
+        });
+        if (preview.preview ()) {
+            bell = preview;
         }
     }
 
     private bool stop_bell () {
         if (bell != null) {
-            bell.stop ();
+            ((Utils.Bell) bell).stop ();
             bell = null;
             return true;
         }
@@ -105,8 +153,9 @@ private class SoundChooser : Adw.NavigationPage {
         }
     }
 
-    private signal void update () {
+    private void update () {
         update_row (silent_row);
+        rows.foreach ((row) => update_row (row));
     }
 }
 
