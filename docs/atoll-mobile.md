@@ -13,6 +13,7 @@ invented alarms, at text size 1.0 and 1.5.
 | read large text | the switch of an alarm and the Timer tab are out of the window |
 | set 06:30 | up to 24 taps on 34 px keys; a tap into the number puts a cursor there, so typed digits mix with the old ones |
 | know when it rings | only after it is set |
+| hear a sound before choosing it | it plays over and over, and goes on when the dialog closes from the list of sounds, by its x or a swipe down; no button is left to stop it |
 
 ## What changes
 
@@ -27,6 +28,7 @@ invented alarms, at text size 1.0 and 1.5.
 | Cancel and Add or Save in the header bar of a dialog, as in Atoll's other apps: the keyboard would cover the bottom. The title gives way to large text | everywhere |
 | Escape, or going back, closes the dialog for a city; it closed the search only and left an empty dialog | everywhere |
 | The rows of alarms and cities have no x: a swipe or a long press deletes them. Without Priel the cities keep it | narrow window |
+| A sound in the list plays once, for ten seconds at most, and stops with its page, the dialog, the window, and when another app or the lock screen is in front. One plays at a time, and none while something rings | everywhere |
 | Large numbers stop growing where they would not fit | everywhere |
 
 The time is chosen in one widget, `ClocksTimeChooser`. Clocks knows only its `seconds` and its signal

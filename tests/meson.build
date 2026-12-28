@@ -108,6 +108,36 @@ if xvfb_run.found() and dbus_run_session.found()
       timeout: 60,
     )
   endforeach
+
+  # How many streams play, with a sound server of their own that plays into
+  # nothing
+  sound_parts = {
+    'sound-close': '500',
+    'sound-leave': '510',
+    'sound-taps': '520',
+    'sound-end': '530',
+    'sound-alarm': '540',
+    'sound-ringing': '550',
+  }
+  foreach part, server : sound_parts
+    test(
+      part,
+      files('with-null-sink.sh'),
+      args: [dbus_run_session, '--', xvfb_run, '-a', '-n', server, '-s', '-screen 0 1280x1024x24', app_test, '-p', '/' + part],
+      env: {
+        'GSETTINGS_BACKEND': 'memory',
+        'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),
+        'GDK_BACKEND': 'x11',
+        'GSK_RENDERER': 'cairo',
+        'GTK_A11Y': 'none',
+        'LC_ALL': 'C.UTF-8',
+        'ADW_DISABLE_PORTAL': '1',
+        'CLOCKS_TEST_SOUNDS': meson.project_build_root() / 'data' / 'sounds' / 'alarms',
+      },
+      depends: test_schemas,
+      timeout: 90,
+    )
+  endforeach
 endif
 
 if python.found() and dbus_run_session.found()

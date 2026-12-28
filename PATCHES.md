@@ -29,8 +29,10 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | No delete button in rows of a narrow window | Atoll, for cities with Priel | carried |
 | window: Header buttons with the class of Priel | Atoll, with Priel; replaces the style of the one with 44px | carried |
 | Test the menu, the words and the rows | Atoll | carried |
+| End the preview of a sound with its page | Atoll | carried |
+| Test what plays by counting streams | Atoll | carried |
 
-What the last thirteen change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
+What the last fifteen change and why: [docs/atoll-mobile.md](docs/atoll-mobile.md).
 
 Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream. The alarm's scheduling is
 tested by `tests/alarm-wakeup.py` (meson test `alarm-wakeup`), the timer's by `tests/timer-wakeup.py`

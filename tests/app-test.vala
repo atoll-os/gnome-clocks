@@ -864,6 +864,311 @@ void test_header_buttons () {
 }
 #endif
 
+// The streams that play right now, as the sound server of the test sees them
+int count_streams () {
+    string output;
+    int status;
+    try {
+        Process.spawn_command_line_sync ("pactl list sink-inputs", out output, null, out status);
+        Process.check_wait_status (status);
+    } catch (Error e) {
+        error ("pactl: %s", e.message);
+    }
+    // A stream that is held is corked
+    var n = 0;
+    foreach (unowned string line in output.split ("\n")) {
+        n += line.contains ("Corked: no") ? 1 : 0;
+    }
+    return n;
+}
+
+void wait_for_streams (int n) {
+    for (var i = 0; i < 100 && count_streams () != n; i++) {
+        iterate (50);
+    }
+    assert_cmpint (count_streams (), EQ, n);
+}
+
+// Soon, not when the sound is over, and long enough for a player that was
+// stopped before it was ready
+void assert_silent () {
+    for (var i = 0; i < 15 && count_streams () != 0; i++) {
+        iterate (50);
+    }
+    for (var i = 0; i < 10; i++) {
+        iterate (150);
+        assert_cmpint (count_streams (), EQ, 0);
+    }
+}
+
+void all_sound_rows (Gtk.Widget widget, GenericArray<SoundChooserRow> rows) {
+    if (widget is SoundChooserRow) {
+        rows.add ((SoundChooserRow) widget);
+    }
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        all_sound_rows (child, rows);
+    }
+}
+
+SoundChooserRow find_sound (Adw.Dialog dialog, string file) {
+    var rows = new GenericArray<SoundChooserRow> ();
+    all_sound_rows (dialog, rows);
+    foreach (var row in rows) {
+        if (row.sound.uri.has_suffix ("/" + file)) {
+            return row;
+        }
+    }
+    assert_not_reached ();
+}
+
+// See main (). GTK 4.24 unrefs a source it does not have yet when a player is
+// taken apart early.
+void allow_player_messages () {
+    Test.log_set_fatal_handler ((domain, levels, message) => {
+        return !message.contains ("Sound file") && !message.contains ("g_object_unref");
+    });
+}
+
+Adw.NavigationView open_sounds () {
+    ((Gtk.Widget) window).activate_action ("set-page", "s", "alarm");
+    var dialog = open_dialog ();
+    allow_player_messages ();
+    var view = (Adw.NavigationView) find<Adw.NavigationView> (dialog);
+    view.push_by_tag ("sound-chooser");
+    iterate (400);
+    return view;
+}
+
+Adw.Dialog preview (string file = "toys.oga") {
+    open_sounds ();
+    var dialog = (Adw.Dialog) window.visible_dialog;
+    find_sound (dialog, file).activate ();
+    wait_for_streams (1);
+    return dialog;
+}
+
+void close_dialog () {
+    if (window.visible_dialog != null) {
+        ((Adw.Dialog) window.visible_dialog).force_close ();
+    }
+    iterate (300);
+    clear ();
+}
+
+void test_preview_close () {
+    preview ().close ();
+    assert_silent ();
+    // As fast as the player can be told
+    open_sounds ();
+    var dialog = (Adw.Dialog) window.visible_dialog;
+    find_sound (dialog, "toys.oga").activate ();
+    dialog.close ();
+    assert_silent ();
+    close_dialog ();
+}
+
+// The dialog goes from the memory, too
+void test_preview_freed () {
+    var freed = false;
+    {
+        var dialog = preview ();
+        dialog.weak_ref ((object) => { freed = true; });
+        dialog.close ();
+    }
+    for (var i = 0; i < 40 && !freed; i++) {
+        iterate (50);
+    }
+    assert_true (freed);
+    assert_silent ();
+}
+
+void test_preview_add () {
+    ((Alarm.SetupDialog) preview ()).response (Alarm.SetupDialog.Response.ADD);
+    assert_silent ();
+    close_dialog ();
+}
+
+void test_preview_cancel () {
+    ((Alarm.SetupDialog) preview ()).response (Alarm.SetupDialog.Response.CANCEL);
+    assert_silent ();
+    close_dialog ();
+}
+
+void test_preview_window () {
+    preview ();
+    window.close ();
+    assert_silent ();
+    window.present ();
+    iterate (300);
+    close_dialog ();
+}
+
+// Another window in front, as another app or the lock screen is
+void test_preview_background () {
+    preview ("guitar.oga");
+    assert_true (window.is_active);
+    var other = new Gtk.Window ();
+    other.present ();
+    assert_silent ();
+    assert_false (window.is_active);
+    other.destroy ();
+    window.present ();
+    iterate (300);
+    close_dialog ();
+}
+
+void test_preview_back () {
+    var dialog = preview ();
+    var view = (Adw.NavigationView) find<Adw.NavigationView> (dialog);
+    var row = find_sound (dialog, "toys.oga");
+    view.pop ();
+    assert_silent ();
+    // From the page that has left
+    row.activate ();
+    assert_silent ();
+    close_dialog ();
+}
+
+void test_preview_same () {
+    var row = find_sound (preview (), "toys.oga");
+    assert_true (row.ringing);
+    row.activate ();
+    assert_false (row.ringing);
+    assert_silent ();
+    row.activate ();
+    row.activate ();
+    assert_silent ();
+    row.activate ();
+    wait_for_streams (1);
+    close_dialog ();
+    assert_silent ();
+}
+
+void test_preview_many () {
+    open_sounds ();
+    var dialog = (Adw.Dialog) window.visible_dialog;
+    string[] files = { "bird.oga", "bonfire.oga", "digitone.oga", "sonar.oga", "jolly.oga", "guitar.oga" };
+    foreach (unowned string file in files) {
+        find_sound (dialog, file).activate ();
+        iterate (60);
+        assert_cmpint (count_streams (), LE, 1);
+    }
+    for (var i = 0; i < 15; i++) {
+        iterate (100);
+        assert_cmpint (count_streams (), LE, 1);
+    }
+    wait_for_streams (1);
+    close_dialog ();
+    assert_silent ();
+}
+
+// Once, and the row tells that it is over
+void test_preview_ends () {
+    var row = find_sound (preview ("mystery.oga"), "mystery.oga");
+    iterate (4500);
+    assert_cmpint (count_streams (), EQ, 0);
+    assert_false (row.ringing);
+    close_dialog ();
+}
+
+// A sound of 19 seconds
+void test_preview_long () {
+    var row = find_sound (preview ("guitar.oga"), "guitar.oga");
+    iterate (7000);
+    assert_cmpint (count_streams (), EQ, 1);
+    iterate (4000);
+    assert_cmpint (count_streams (), EQ, 0);
+    assert_false (row.ringing);
+    close_dialog ();
+}
+
+// The alarm goes first, before and after
+void test_preview_alarm () {
+    var row = find_sound (preview ("guitar.oga"), "guitar.oga");
+    set_alarms ({ stored_alarm ("a", true) });
+    let_ring ();
+    assert_false (row.ringing);
+    iterate (1500);
+    assert_cmpint (count_streams (), EQ, 1);
+    row.activate ();
+    assert_false (row.ringing);
+    iterate (1000);
+    assert_cmpint (count_streams (), EQ, 1);
+    press ("ringing-stop");
+    assert_silent ();
+    close_dialog ();
+}
+
+// The alarm itself: it rings on, past the end of its sound, until it is told
+Alarm.Item ring_alarm (uint milliseconds = 0) {
+    allow_player_messages ();
+    set_alarms ({ stored_alarm ("a", true) });
+    let_ring ();
+    if (milliseconds > 0) {
+        wait_for_streams (1);
+        iterate (milliseconds);
+        wait_for_streams (1);
+    }
+    return (Alarm.Item) ((RingingWindow) window.ringing_window).current;
+}
+
+void test_alarm_stop () {
+    ring_alarm ();
+    press ("ringing-stop");
+    assert_silent ();
+    clear ();
+    ring_alarm (6500);
+    press ("ringing-stop");
+    assert_silent ();
+    clear ();
+}
+
+void test_alarm_snooze () {
+    ring_alarm ();
+    press ("ringing-later");
+    assert_silent ();
+    clear ();
+    ring_alarm (4700);
+    press ("ringing-later");
+    assert_silent ();
+    clear ();
+}
+
+void test_alarm_notification () {
+    foreach (unowned string action in new string[] { "stop-alarm", "snooze-alarm" }) {
+        var alarm = ring_alarm (500);
+        app.activate_action (action, alarm.id);
+        assert_silent ();
+        clear ();
+    }
+}
+
+// Changed in the dialog, switched off, deleted from outside while it rings
+void test_alarm_changed () {
+    var alarm = ring_alarm (500);
+    var dialog = new Alarm.SetupDialog (alarm, new ListStore (typeof (Alarm.Item)));
+    dialog.apply_to_alarm (alarm);
+    assert_silent ();
+    clear ();
+    alarm = ring_alarm (500);
+    alarm.active = false;
+    assert_silent ();
+    clear ();
+    ring_alarm (500);
+    set_alarms ({});
+    assert_silent ();
+    clear ();
+}
+
+void test_timer_silent () {
+    allow_player_messages ();
+    start_timer ("tea");
+    iterate (1300);
+    wait_for_streams (1);
+    press ("ringing-stop");
+    assert_silent ();
+}
+
 int main (string[] args) {
     Test.init (ref args);
     // A sound that cannot be played is no failure here, and the files are
@@ -874,6 +1179,9 @@ int main (string[] args) {
         }
     });
     Log.set_always_fatal (LogLevelFlags.LEVEL_CRITICAL | LogLevelFlags.LEVEL_ERROR);
+
+    // Set for the tests that play something
+    Alarm.SoundModel.sounds_dir = Environment.get_variable ("CLOCKS_TEST_SOUNDS");
 
     app = new Clocks.Application ();
     app.flags |= ApplicationFlags.NON_UNIQUE;
@@ -912,6 +1220,24 @@ int main (string[] args) {
     Test.add_func ("/touch/main-menu", test_main_menu);
     Test.add_func ("/touch/swipe-running-timer", test_swipe_running_timer);
 #endif
+
+    Test.add_func ("/sound-close/close", test_preview_close);
+    Test.add_func ("/sound-close/freed", test_preview_freed);
+    Test.add_func ("/sound-close/add", test_preview_add);
+    Test.add_func ("/sound-close/cancel", test_preview_cancel);
+    Test.add_func ("/sound-leave/window", test_preview_window);
+    Test.add_func ("/sound-leave/background", test_preview_background);
+    Test.add_func ("/sound-leave/back", test_preview_back);
+    Test.add_func ("/sound-taps/same", test_preview_same);
+    Test.add_func ("/sound-taps/many", test_preview_many);
+    Test.add_func ("/sound-end/ends", test_preview_ends);
+    Test.add_func ("/sound-end/long", test_preview_long);
+    Test.add_func ("/sound-end/alarm", test_preview_alarm);
+    Test.add_func ("/sound-alarm/stop", test_alarm_stop);
+    Test.add_func ("/sound-alarm/snooze", test_alarm_snooze);
+    Test.add_func ("/sound-ringing/notification", test_alarm_notification);
+    Test.add_func ("/sound-ringing/changed", test_alarm_changed);
+    Test.add_func ("/sound-ringing/timer", test_timer_silent);
 
     try {
         app.register ();

@@ -61,9 +61,10 @@ public string isolate (string text) {
 // only. A breakpoint would unmap the entry that has the focus, and the
 // on-screen keyboard would stay away.
 public void hide_title_when_tight (Adw.Dialog dialog, Adw.HeaderBar header_bar) {
-    dialog.map.connect (() => {
-        var width = ((Gtk.Widget) dialog.get_root ()).get_width ();
-        header_bar.show_title = width > Adw.LengthUnit.SP.to_px (260, dialog.get_settings ());
+    // The dialog is not to be named in here, that would keep it alive
+    dialog.map.connect ((widget) => {
+        var width = ((Gtk.Widget) widget.get_root ()).get_width ();
+        header_bar.show_title = width > Adw.LengthUnit.SP.to_px (260, widget.get_settings ());
     });
 }
 
@@ -474,8 +475,19 @@ public class Weekdays {
 }
 
 public class Bell : Object {
-    private Gtk.MediaFile media_file;
+    // The longest a preview plays, some sounds go on for half a minute
+    private const uint PREVIEW_SECONDS = 10;
+
+    // Bells that ring now, and the one preview there may be
+    private static uint n_ringing = 0;
+    private static unowned Bell? current_preview = null;
+
+    // A preview is over, by itself or because something rings
+    public signal void preview_ended ();
+
+    private Gtk.MediaFile? media_file;
     private GLib.File file;
+    private uint preview_timeout_id = 0;
 
     public Bell (GLib.File sound) {
         if (sound == null) {
@@ -486,28 +498,95 @@ public class Bell : Object {
         file = sound;
     }
 
+    ~Bell () {
+        stop ();
+    }
+
     // Plays the sound over and over until stop ()
     public void ring () {
-        media_file = Gtk.MediaFile.for_file (file);
+        stop ();
+        if (current_preview != null) {
+            ((Bell) current_preview).end_preview ();
+        }
 
-        media_file.set_loop (true);
-        media_file.notify["prepared"].connect (() => {
-            if (!media_file.has_audio) {
-                warning ("Invalid sound");
-            }
+        n_ringing++;
+        play (true);
+    }
+
+    // Plays the sound once, and not for longer than PREVIEW_SECONDS. There is
+    // one preview at a time and none while something rings: false then.
+    public bool preview () {
+        stop ();
+        if (current_preview != null) {
+            ((Bell) current_preview).end_preview ();
+        }
+        if (n_ringing > 0) {
+            return false;
+        }
+
+        current_preview = this;
+        preview_timeout_id = Timeout.add_seconds (PREVIEW_SECONDS, () => {
+            preview_timeout_id = 0;
+            end_preview ();
+            return Source.REMOVE;
         });
-
-        media_file.play_now ();
+        play (false);
+        return true;
     }
 
     public void stop () {
+        if (preview_timeout_id != 0) {
+            Source.remove (preview_timeout_id);
+            preview_timeout_id = 0;
+        }
+
         if (media_file == null) {
             return;
         }
 
-        media_file.set_playing (false);
-        media_file.clear ();
+        if (current_preview == this) {
+            current_preview = null;
+        } else {
+            n_ringing--;
+        }
+
+        var stopped = (Gtk.MediaFile) media_file;
         media_file = null;
+        stopped.set_playing (false);
+        stopped.clear ();
+    }
+
+    private void end_preview () {
+        stop ();
+        preview_ended ();
+    }
+
+    private void play (bool loop) {
+        var playing = Gtk.MediaFile.for_file (file);
+        media_file = playing;
+
+        playing.set_loop (loop);
+        playing.notify["prepared"].connect ((stream, pspec) => {
+            if (!((Gtk.MediaStream) stream).has_audio) {
+                warning ("Invalid sound");
+            }
+        });
+        if (!loop) {
+            playing.notify["ended"].connect (on_finished);
+            playing.notify["error"].connect (on_finished);
+        }
+
+        playing.play_now ();
+    }
+
+    // The player is in the middle of telling: take it apart afterwards
+    private void on_finished (Object stream, ParamSpec pspec) {
+        Idle.add (() => {
+            if (media_file == stream) {
+                end_preview ();
+            }
+            return Source.REMOVE;
+        });
     }
 }
 
